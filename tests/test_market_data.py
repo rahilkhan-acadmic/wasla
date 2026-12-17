@@ -195,13 +195,14 @@ def test_nse_client_extracts_latest_period_from_yfinance_frames():
 
     cols = [pd.Timestamp("2025-03-31"), pd.Timestamp("2024-03-31")]
     bs = pd.DataFrame(
-        {cols[0]: [1000, 600, 400, 300, 150], cols[1]: [900, 550, 350, 280, 120]},
+        {cols[0]: [1000, 600, 400, 300, 150, 10, 350, 50, None], cols[1]: [900, 550, 350, 280, 120, 10, 300, 50, 5]},
         index=["Total Assets", "Total Liabilities Net Minority Interest",
-               "Current Assets", "Current Liabilities", "Retained Earnings"],
+               "Current Assets", "Current Liabilities", "Retained Earnings",
+               "Common Stock", "Stockholders Equity", "Minority Interest", "Additional Paid In Capital"],
     )
     inc = pd.DataFrame(
-        {cols[0]: [None, 85, 900], cols[1]: [70, 75, 800]},
-        index=["EBIT", "Operating Income", "Total Revenue"],
+        {cols[0]: [None, 85, 900, 60, 20], cols[1]: [70, 75, 800, 50, 18]},
+        index=["EBIT", "Operating Income", "Total Revenue", "Pretax Income", "Interest Expense"],
     )
 
     class FakeTicker:
@@ -224,6 +225,16 @@ def test_nse_client_extracts_latest_period_from_yfinance_frames():
     assert out["ebit"] == 85, out["ebit"]
     assert out["book_value_equity"] == 400 and out["market_value_equity"] == 2500
     assert out["name"] == "Fake Co" and out["currency"] == "INR"
+    # Diagnostic rows (Phase 2): same fiscal year only, never scored.
+    d = out["detail"]
+    assert d["share_capital"] == 10 and d["stockholders_equity"] == 350 and d["minority_interest"] == 50, d
+    assert d["share_premium"] is None, "FY2024's premium must not fill a blank FY2025 cell"
+    assert d["pretax_income"] == 60 and d["interest_expense"] == 20, d
+    assert d["ebit_row"] == "Operating Income" and d["sales_row"] == "Total Revenue", d
+    import market_data
+    rec = market_data.normalise_record(out, {"symbol": "FAKE"})
+    assert rec["detail"]["stockholders_equity"] == 350 and rec["detail"]["ebit_row"] == "Operating Income"
+    assert "detail" not in rec["financials"] and rec["complete"], rec
 
     # A field blank in the latest year under every alias stays missing.
     inc.loc["Operating Income", cols[0]] = None

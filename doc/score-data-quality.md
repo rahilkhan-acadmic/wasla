@@ -166,6 +166,52 @@ The original Phase 1 plan:
   parent and show consolidated next to it. Caveat: standalone hides
   guarantees given to subsidiaries, so show contingent liabilities with it.
 
+**Phase 2 progress (2026-12-17): the mapping is verified against filings.**
+NSE's own FY2026 results filings (`nsearchives.nseindia.com/corporate/ixbrl/`
+pages, Rs lakh) compared with the snapshot's Yahoo values (Rs crore below):
+
+| | GRASIM consol. | NTPC consol. |
+|---|---|---|
+| Equity share capital (filing) | 136 | 9,697 |
+| Other equity, i.e. reserves (filing) | 1,03,334 | 1,93,479 |
+| Non-controlling interest (filing) | 66,395 | 7,977 |
+| Total equity (filing) / our BVE (Yahoo) | 1,69,865 / 1,69,865 | 2,11,153 / 2,11,153 |
+| **Retained earnings used by the score (Yahoo)** | **14,351** | **21,584** |
+| PBT + finance costs (filing) | 17,823 | 38,070 |
+| EBIT used by the score (Yahoo) | 17,907 | 39,504 |
+
+- **Retained earnings: confirmed wrong for Indian filers.** Yahoo's value is
+  the Ind AS "Retained earnings" sub-line, not total reserves: 7× too small
+  for Grasim, 9× for NTPC. Total assets, total liabilities and book equity
+  match the filings exactly.
+- **EBIT: fine.** Yahoo's EBIT is within 0.5% (Grasim) and 4% (NTPC) of
+  PBT plus finance costs. Grasim's separate "finance cost of the NBFC/HFC
+  business" (11,604 Cr) is an operating cost of the lender, so leaving it
+  inside EBIT is right. No EBIT change needed.
+- **Effect of the fix.** With Other equity as RE, NTPC's Z'' moves from
+  0.97 (distress) to 1.98 (grey), and Z from 1.10 to 1.53 (still distress).
+  Grasim's Z moves from 0.75 to 0.97, but it is a financial group, so it
+  shows "not comparable" either way.
+- **Proposed rule.** RE′ = equity attributable to owners − share capital,
+  less securities premium where Yahoo reports it (premium is contributed
+  capital, not earnings). Used only for the Altman zone shown on the
+  dashboard, for NSE companies.
+- **Train/serve skew: not changed yet, needs a decision.** The model's
+  features include `retained_earnings_ratio`, Z and Z'', and India training
+  rows use the same Yahoo field. Changing RE for live scoring only would
+  feed the model inputs it never saw in training. So the model's input stays
+  as it is; a model change means re-fetching India training rows the same
+  way and retraining, which is a separate, flagged step.
+- **Standalone filings are reachable.** The same iXBRL pages exist for the
+  standalone parent (GRASIM standalone: total assets 81,032 Cr, liabilities
+  25,755 Cr, equity 55,277 Cr, PBT 444 Cr, finance costs 895 Cr). Finding a
+  company's filing ID still needs the NSE listing API, which is blocked
+  from here (Akamai), so this is not automated yet.
+- **Next.** The snapshot now records the rows needed for RE′ (`detail`:
+  share capital, premium, owners' equity, NCI, pretax income, interest).
+  After the next refresh, measure the RE gap across all 250 companies, then
+  switch the displayed Altman zone to RE′.
+
 **Phase 3: a second opinion that ignores accounting structure (medium).**
 Signals that a holding structure cannot distort, shown next to the score:
 - **Interest coverage** (EBIT / finance cost) and **net debt / EBITDA**,
