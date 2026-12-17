@@ -3,17 +3,24 @@
 import CollapsibleCard from "./CollapsibleCard";
 import { useMemo, useState } from "react";
 import data from "../data/insolvency_cases.json";
+import { routeHref } from "../lib/routes";
 
 // Facts only: hand-curated, sourced cases (dashboard/data/insolvency_cases.json,
 // validated by tests/test_insolvency_data.py). Deliberately shows no model
 // scores -- several of these companies are in the model's training labels,
 // and a score for a company the model learned from isn't a prediction.
+// Companies still trading link to Company Score, which shows their latest
+// figures and warns when the model trained on them (lib/insolvency.ts).
 
 type Outcome = "acquired" | "liquidated" | "ongoing";
 
 interface Case {
   id: string;
   company: string;
+  nse_symbol: string | null;
+  current_symbol: string | null;
+  listing: "trading" | "delisted" | "not_listed";
+  listing_note: string;
   industry: string;
   rbi_first_list: boolean;
   admitted: string;
@@ -36,6 +43,29 @@ const OUTCOME_META: Record<Outcome, { label: string; colorVar: string; blurb: st
   liquidated: { label: "Liquidated", colorVar: "var(--series-2)", blurb: "wound up and its assets sold" },
   ongoing: { label: "Ongoing", colorVar: "var(--series-3)", blurb: "no completed resolution yet" },
 };
+/** "(JYOTISTRUC)", "(RUCHISOYA, now PATANJALI)", or nothing if never NSE-listed. */
+function tickerLabel(c: Case): string {
+  if (!c.nse_symbol) return "";
+  if (c.current_symbol && c.current_symbol !== c.nse_symbol) return ` (${c.nse_symbol}, now ${c.current_symbol})`;
+  return ` (${c.nse_symbol})`;
+}
+
+function CaseName({ c }: { c: Case }) {
+  const label = `${c.company}${tickerLabel(c)}`;
+  if (!c.current_symbol) return <div className="case-name">{label}</div>;
+  return (
+    <div className="case-name">
+      <a
+        href={routeHref("score", c.current_symbol)}
+        className="case-link"
+        title={`Open ${c.current_symbol} in Company Score (its latest figures)`}
+      >
+        {label}
+      </a>
+    </div>
+  );
+}
+
 const OUTCOME_ORDER: Outcome[] = ["acquired", "liquidated", "ongoing"];
 
 /** "YYYY-MM-DD" or "YYYY-MM" (first of month) -> UTC ms. */
@@ -155,7 +185,7 @@ export default function InsolvencyWatchPage() {
             <li key={c.id} className="case">
               <div className="case-head">
                 <div>
-                  <div className="case-name">{c.company}</div>
+                  <CaseName c={c} />
                   <div className="company-name">{c.industry}</div>
                 </div>
                 <span className="outcome-badge">
@@ -164,6 +194,17 @@ export default function InsolvencyWatchPage() {
                 </span>
               </div>
               <dl className="case-facts">
+                <dt>NSE</dt>
+                <dd>
+                  {c.listing_note}
+                  {c.current_symbol && (
+                    <span className="case-link-note">
+                      {" "}
+                      · the name opens today’s figures in Company Score
+                      {c.in_training_labels && ", where its model score is not a prediction (trained on)"}
+                    </span>
+                  )}
+                </dd>
                 <dt>Admitted</dt>
                 <dd>{formatDate(c.admitted)}</dd>
                 <dt>Outcome</dt>

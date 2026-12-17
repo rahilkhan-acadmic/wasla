@@ -1466,6 +1466,22 @@ form textarea {
   font-weight: 600;
 }
 
+.case-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 0.2em;
+}
+
+.case-link:hover,
+.case-link:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.case-link-note {
+  color: var(--text-muted);
+}
+
 .outcome-badge {
   display: inline-flex;
   align-items: center;
@@ -1873,4 +1889,14 @@ form textarea {
 .ew-comp-val {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.ew-wide {
+  grid-column: 1 / -1;
+}
+
+.ew-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }

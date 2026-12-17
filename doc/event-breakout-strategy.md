@@ -230,6 +230,40 @@ event pay for volatility that then drops.
    adopted.
 5. Bitcoin and intraday Nifty are still untested (steps 4-5).
 
+## 6b. RBI surprise from FBIL OIS (step 3, 2026-12-17)
+
+Data: FBIL's daily MIBOR-OIS benchmarks (1M, 3M, 6M, 1Y), Dec 2020 on,
+from FBIL's public archive API (`data/events/fetch_fbil_ois.py` ->
+`data/events/ois_daily.csv`). OIS is published at 17:45 IST, after the
+10:00 decision, so OIS(decision day) − OIS(previous day) is the market's
+repricing (the RBI WP 03/2024 approach, at daily rather than intraday
+resolution).
+
+**Rule:** a decision is a *surprise* if 1M OIS moved more than on 95% of
+ordinary days (> 6 bp) or 1Y OIS did (> 8 bp; captures guidance, e.g. the
+May 2022 off-cycle hike: 1M +3 bp, 1Y +35 bp). Direction = the larger move
+relative to its threshold (up = hawkish).
+
+**Result: 16 of 37 decisions were surprises.** The biggest: Jun 2025 50 bp
+cut (1M −33 bp), May 2022 off-cycle hike (1Y +35), Apr 2022 hawkish turn
+(+20), Apr 2023 pause when a hike was expected (−13), Apr 2026 (−13 / 1Y
+−24). The Dec 4, 2026 +50 bp hike was **priced in** (1M +4, 1Y +5).
+
+| Nifty 50 | decisions | median move | vs ordinary day | follow-through |
+|---|---|---|---|---|
+| Surprise | 16 | ±0.78% | ×1.37 (p 0.06) | 8 W / 8 L |
+| As expected | 21 | ±0.46% | ×0.86 | 10 W / 11 L |
+
+Surprises move Nifty more on the day; expected decisions are *quieter*
+than ordinary days. Direction: dovish surprises were followed by an up day
+6 of 8 times, hawkish by a down day 4 of 8; too few to use. The next-day
+follow-through still has no edge either way.
+
+**Limit:** the surprise is only certain after 17:45, so it explains moves
+rather than predicting them. Estimating the surprise *odds* before the
+decision (consensus, OIS pricing in the days before, RBI communication) is
+the job of step 5, the live-information agent.
+
 ## 7. In the project: the "Event Watch" page
 
 **Built (2026-11-25).** `GET /events/watch` (`src/event_watch.py`) + the

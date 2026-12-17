@@ -7,6 +7,10 @@
     {
       "id": "bhushan-steel",
       "company": "Bhushan Steel Ltd",
+      "nse_symbol": "BHUSANSTL",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Not traded on NSE in the last five years (absent from NSE daily price files since before Dec 2021)",
       "industry": "Steel",
       "rbi_first_list": true,
       "admitted": "2017-07-26",
@@ -26,6 +30,10 @@
     {
       "id": "essar-steel",
       "company": "Essar Steel India Ltd",
+      "nse_symbol": null,
+      "current_symbol": null,
+      "listing": "not_listed",
+      "listing_note": "Not listed on NSE",
       "industry": "Steel",
       "rbi_first_list": true,
       "admitted": "2017-08-02",
@@ -45,6 +53,10 @@
     {
       "id": "electrosteel-steels",
       "company": "Electrosteel Steels Ltd",
+      "nse_symbol": null,
+      "current_symbol": null,
+      "listing": "not_listed",
+      "listing_note": "Not in NSE’s 2017 equity list",
       "industry": "Steel",
       "rbi_first_list": true,
       "admitted": "2017-07-21",
@@ -64,6 +76,10 @@
     {
       "id": "monnet-ispat",
       "company": "Monnet Ispat & Energy Ltd",
+      "nse_symbol": "MONNETISPA",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Renamed JSW Ispat Special Products (JSWISPL); last traded on NSE 2023-08-09",
       "industry": "Steel",
       "rbi_first_list": true,
       "admitted": "2017-07-18",
@@ -83,6 +99,10 @@
     {
       "id": "alok-industries",
       "company": "Alok Industries Ltd",
+      "nse_symbol": "ALOKTEXT",
+      "current_symbol": "ALOKINDS",
+      "listing": "trading",
+      "listing_note": "Trades on NSE as ALOKINDS",
       "industry": "Textiles",
       "rbi_first_list": true,
       "admitted": "2017-07-18",
@@ -102,6 +122,10 @@
     {
       "id": "jyoti-structures",
       "company": "Jyoti Structures Ltd",
+      "nse_symbol": "JYOTISTRUC",
+      "current_symbol": "JYOTISTRUC",
+      "listing": "trading",
+      "listing_note": "Trades on NSE",
       "industry": "Power transmission (EPC)",
       "rbi_first_list": true,
       "admitted": "2017-07",
@@ -121,6 +145,10 @@
     {
       "id": "amtek-auto",
       "company": "Amtek Auto Ltd",
+      "nse_symbol": "AMTEKAUTO",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Not traded on NSE in the last five years (absent from NSE daily price files since before Dec 2021)",
       "industry": "Auto components",
       "rbi_first_list": true,
       "admitted": "2017-07-24",
@@ -140,6 +168,10 @@
     {
       "id": "lanco-infratech",
       "company": "Lanco Infratech Ltd",
+      "nse_symbol": "LITL",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Not traded on NSE in the last five years (absent from NSE daily price files since before Dec 2021)",
       "industry": "Infrastructure and power",
       "rbi_first_list": true,
       "admitted": "2017-08-08",
@@ -159,6 +191,10 @@
     {
       "id": "abg-shipyard",
       "company": "ABG Shipyard Ltd",
+      "nse_symbol": "ABGSHIP",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Not traded on NSE in the last five years (absent from NSE daily price files since before Dec 2021)",
       "industry": "Shipbuilding",
       "rbi_first_list": true,
       "admitted": "2017-08",
@@ -178,6 +214,10 @@
     {
       "id": "jaypee-infratech",
       "company": "Jaypee Infratech Ltd",
+      "nse_symbol": "JPINFRATEC",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Last traded on NSE 2023-03-06",
       "industry": "Real estate and infrastructure",
       "rbi_first_list": true,
       "admitted": "2017-08-09",
@@ -197,6 +237,10 @@
     {
       "id": "bhushan-power-steel",
       "company": "Bhushan Power & Steel Ltd",
+      "nse_symbol": null,
+      "current_symbol": null,
+      "listing": "not_listed",
+      "listing_note": "Not listed on NSE",
       "industry": "Steel",
       "rbi_first_list": true,
       "admitted": "2017-07-26",
@@ -217,6 +261,10 @@
     {
       "id": "binani-cement",
       "company": "Binani Cement Ltd",
+      "nse_symbol": null,
+      "current_symbol": null,
+      "listing": "not_listed",
+      "listing_note": "Not listed on NSE (its parent Binani Industries, BINANIIND, is a separate company)",
       "industry": "Cement",
       "rbi_first_list": false,
       "admitted": "2017-07-25",
@@ -236,6 +284,10 @@
     {
       "id": "ruchi-soya",
       "company": "Ruchi Soya Industries Ltd",
+      "nse_symbol": "RUCHISOYA",
+      "current_symbol": "PATANJALI",
+      "listing": "trading",
+      "listing_note": "Renamed Patanjali Foods; trades on NSE as PATANJALI",
       "industry": "Edible oils",
       "rbi_first_list": false,
       "admitted": "2017-12",
@@ -255,6 +307,10 @@
     {
       "id": "videocon-industries",
       "company": "Videocon Industries Ltd",
+      "nse_symbol": "VIDEOIND",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Not traded on NSE in the last five years (absent from NSE daily price files since before Dec 2021)",
       "industry": "Consumer electronics",
       "rbi_first_list": false,
       "admitted": "2018-06-06",
@@ -274,6 +330,10 @@
     {
       "id": "jet-airways",
       "company": "Jet Airways (India) Ltd",
+      "nse_symbol": "JETAIRWAYS",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Last traded on NSE 2024-11-07",
       "industry": "Aviation",
       "rbi_first_list": false,
       "admitted": "2019-06-20",
@@ -293,6 +353,10 @@
     {
       "id": "reliance-communications",
       "company": "Reliance Communications Ltd",
+      "nse_symbol": "RCOM",
+      "current_symbol": "RCOM",
+      "listing": "trading",
+      "listing_note": "Trades on NSE",
       "industry": "Telecommunications",
       "rbi_first_list": false,
       "admitted": "2018-05-15",
@@ -312,6 +376,10 @@
     {
       "id": "dhfl",
       "company": "Dewan Housing Finance Corporation Ltd",
+      "nse_symbol": "DHFL",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Not traded on NSE in the last five years (absent from NSE daily price files since before Dec 2021)",
       "industry": "Housing finance (NBFC)",
       "rbi_first_list": false,
       "admitted": "2019-12-03",
@@ -331,6 +399,10 @@
     {
       "id": "reliance-capital",
       "company": "Reliance Capital Ltd",
+      "nse_symbol": "RELCAPITAL",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Last traded on NSE 2024-02-26",
       "industry": "Financial services (NBFC)",
       "rbi_first_list": false,
       "admitted": "2021-12-06",
@@ -350,6 +422,10 @@
     {
       "id": "future-retail",
       "company": "Future Retail Ltd",
+      "nse_symbol": "FRETAIL",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Last traded on NSE 2024-08-01",
       "industry": "Retail",
       "rbi_first_list": false,
       "admitted": "2022-07-20",
@@ -369,6 +445,10 @@
     {
       "id": "sintex-industries",
       "company": "Sintex Industries Ltd",
+      "nse_symbol": "SINTEX",
+      "current_symbol": null,
+      "listing": "delisted",
+      "listing_note": "Last traded on NSE 2023-02-10",
       "industry": "Textiles",
       "rbi_first_list": false,
       "admitted": "2021-04-06",
@@ -385,5 +465,6 @@
         {"label": "Latestly (PTI): NCLAT upholds the 6 April 2021 admission", "url": "https://www.latestly.com/agency-news/latest-news-nclat-dismisses-former-sintex-industries-cmd-rahul-patels-plea-against-companys-insolvency-4907158.html"}
       ]
     }
-  ]
+  ],
+  "listing_method": "nse_symbol is the company's NSE symbol while it was in insolvency, checked against NSE's own daily equity price files (2017 and 2019). current_symbol is the NSE symbol it trades under today, checked against NSE daily prices in Dec 2026; it is set only for the same legal entity (renamed or not), never for an acquirer or parent. A current_symbol links to Company Score, which shows that company's latest figures, not its pre-insolvency ones."
 }

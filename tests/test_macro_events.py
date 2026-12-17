@@ -73,7 +73,8 @@ def test_rbi_decisions_follow_on_from_each_other():
     # 5.50% after the Oct 2026 hike.
     assert by_id["rbi-2023-02-08"]["decision"]["new_rate"] == 6.50
     assert by_id["rbi-2025-12-05"]["decision"]["new_rate"] == 5.25
-    assert by_id["rbi-2026-10-07"]["decision"]["new_rate"] == 5.50 == final
+    assert by_id["rbi-2026-10-07"]["decision"]["new_rate"] == 5.50
+    assert by_id["rbi-2026-12-04"]["decision"]["new_rate"] == 6.00 == final
     for e in rbi:
         wd = datetime.date.fromisoformat(e["date"]).weekday()
         assert wd < 5, f"{e['id']}: RBI decision on a weekend"
@@ -95,7 +96,7 @@ def test_rbi_decisions_follow_on_from_each_other():
 def test_fomc_times_are_dst_aware_and_path_adds_up():
     fomc = [e for e in load()["events"] if e["type"] == "fomc"]
     final = _check_rate_path(fomc, 0.25, "FOMC")  # 0-0.25% from March 2020
-    assert final == 4.00, final
+    assert final == 4.25, final
     years = {}
     for e in fomc:
         years[e["date"][:4]] = years.get(e["date"][:4], 0) + 1
@@ -106,7 +107,9 @@ def test_fomc_times_are_dst_aware_and_path_adds_up():
         assert datetime.datetime.fromisoformat(e["release_et"]) == et, e["id"]
         assert datetime.datetime.fromisoformat(e["release_ist"]) == et.astimezone(IST), e["id"]
         assert e["nse_open_at_release"] is False
-    assert all(n == 8 for n in years.values()), years  # 8 scheduled meetings a year
+    as_of_year = load()["as_of"][:4]
+    # 8 scheduled meetings in each complete year; future years are only partly listed.
+    assert all(n == 8 for y, n in years.items() if y <= as_of_year), years
     by_id = {e["id"]: e for e in fomc}
     # Summer (EDT) -> 23:30 IST same day; winter (EST) -> 00:30 IST next day.
     assert by_id["fomc-2022-06-15"]["release_ist"] == "2022-06-15T23:30:00+05:30"
@@ -117,12 +120,15 @@ def test_fomc_times_are_dst_aware_and_path_adds_up():
 def test_budgets():
     budgets = [e for e in load()["events"] if e["type"] == "union_budget"]
     dates = [e["date"] for e in budgets]
-    assert dates == ["2021-02-01", "2022-02-01", "2023-02-01", "2024-02-01", "2024-07-23", "2025-02-01", "2026-02-01"]
+    assert dates == ["2021-02-01", "2022-02-01", "2023-02-01", "2024-02-01", "2024-07-23", "2025-02-01",
+                     "2026-02-01", "2027-02-01"]
+    # A Budget date not yet confirmed officially must say so.
+    assert all(e.get("expected") is True for e in budgets if e["status"] == "upcoming")
     kinds = {e["date"]: e["kind"] for e in budgets}
     assert kinds["2024-02-01"] == "interim" and kinds["2024-07-23"] == "full"
     special = [e["date"] for e in budgets if e["special_session"]]
     assert special == ["2025-02-01", "2026-02-01"], special  # Saturday 2025, Sunday 2026
-    print("PASS: 7 Union Budgets (incl. 2024 interim + full), weekend special sessions flagged")
+    print("PASS: Union Budgets (incl. 2024 interim + full, 2027 expected), weekend special sessions flagged")
 
 
 if __name__ == "__main__":

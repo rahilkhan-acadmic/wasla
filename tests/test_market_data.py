@@ -250,7 +250,26 @@ def test_nse_client_extracts_latest_period_from_yfinance_frames():
     assert out["market_value_equity"] is None and out["book_value_equity"] == 400, out
     rec = market_data.normalise_record(out, {"symbol": "INFY"})
     assert "USD" in rec["note"], rec
-    print("PASS: nse_client takes one fiscal year only, and drops a market cap in a different currency")
+
+    # Yahoo dropped the Total Revenue row (2026-12, yfinance #3095): sales
+    # must come from Operating Revenue instead of going missing.
+    no_total = pd.DataFrame({cols[0]: [85, 880], cols[1]: [75, 790]},
+                            index=["Operating Income", "Operating Revenue"])
+
+    class NoTotalRevenue(FakeTicker):
+        def __init__(self, t):
+            super().__init__(t)
+            self.income_stmt = no_total
+
+    nse_client.yf.Ticker = NoTotalRevenue
+    try:
+        out = nse_client.fetch_financials_with_period("FAKE.NS", polite_delay=0)
+        train = nse_client.fetch_financials_for_ticker("FAKE.NS", polite_delay=0)
+    finally:
+        nse_client.yf.Ticker = real
+    assert out["sales"] == 880 and train["sales"] == 880, (out, train)
+    print("PASS: nse_client takes one fiscal year only, drops a market cap in a different currency, "
+          "and falls back to Operating Revenue when Total Revenue is gone")
 
 
 # ------------------------------------------------------------- lookups -----

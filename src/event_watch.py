@@ -110,7 +110,21 @@ def type_card(etype: str, results: dict) -> dict:
             "confidence": confidence(trade),
         }
     vix = q.get("q5_vix", {}).get(etype)
-    return {"type": etype, **EVENT_INFO[etype], "by_index": by_index,
+    surprise = None
+    sur = results.get("rbi_surprise")
+    if etype == "rbi_mpc" and sur:
+        # Surprise (OIS moved more than on 95% of ordinary days) vs as-expected
+        # RBI decisions, from FBIL MIBOR-OIS; known only after the day's close.
+        surprise = {"thresholds_bp": sur["thresholds_bp"], "percentile": sur["percentile"],
+                    "by_event": sur["by_event"], "by_index": {}}
+        for idx, groups in sur.get("split", {}).items():
+            surprise["by_index"][idx] = {
+                g: {"n": v["size"]["n"], "abs_ret_p50": v["size"]["abs_ret_p50"],
+                    "abs_ret_p80": v["size"]["abs_ret_p80"], "mean_abs_ret": v["size"]["mean_abs_ret"],
+                    "ratio_ret": v["size"]["ratio_ret"], "p_ret_bigger": v["size"]["p_ret_bigger"],
+                    "wins": v["trades"]["wins"], "losses": v["trades"]["losses"]}
+                for g, v in groups.items()}
+    return {"type": etype, **EVENT_INFO[etype], "by_index": by_index, "surprise": surprise,
             "vix": {k: vix[k] for k in ("n", "mean_vix_change_on_day", "baseline_mean_vix_change",
                                         "mean_vix_change_3d_before")} if vix else None}
 
@@ -134,6 +148,7 @@ def upcoming(events: list[dict], now: datetime.datetime, horizon_days: int = HOR
         if rel < now - datetime.timedelta(hours=12) or rel > now + datetime.timedelta(days=horizon_days):
             continue
         out.append({"id": e["id"], "type": e["type"], "label": EVENT_INFO[e["type"]]["label"],
+                    "expected_date": bool(e.get("expected")), "note": e.get("note"),
                     "date": e["date"], "release_ist": e["release_ist"],
                     "second_stage_ist": e.get("second_stage_ist"),
                     "nse_session": reaction_session(rel),
