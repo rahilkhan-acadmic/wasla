@@ -25,7 +25,21 @@ function pct(v: number) {
   return ((Math.min(MAX, Math.max(MIN, v)) - MIN) / (MAX - MIN)) * 100;
 }
 
-export default function ZScoreGauge({ variant, score, zone }: { variant: Variant; score: number; zone: string }) {
+// "lead": the zone counted for this company; "secondary": shown for
+// reference; "none": not meaningful for this company's structure.
+type Role = "lead" | "secondary" | "none";
+
+export default function ZScoreGauge({
+  variant,
+  score,
+  zone,
+  role = "secondary",
+}: {
+  variant: Variant;
+  score: number;
+  zone: string;
+  role?: Role;
+}) {
   const v = VARIANTS[variant];
   const zt = ZONE_TEXT[zone] ?? { label: zone, icon: "•" };
   const offLow = score < MIN;
@@ -71,6 +85,8 @@ export default function ZScoreGauge({ variant, score, zone }: { variant: Variant
         </span>
         {zt.label}
       </div>
+      {role === "lead" && <div className="gauge-tag">Used for this company</div>}
+      {role === "none" && <div className="gauge-tag">Not comparable for this company</div>}
     </div>
   );
 }

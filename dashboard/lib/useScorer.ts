@@ -18,7 +18,12 @@ import { FormValues, OPTIONAL_FIELDS, REQUIRED_FIELDS, parseValue } from "./fina
 
 export type ScoreOutcome = "scored" | "unchanged" | "joined" | "error" | "incomplete";
 
-export function buildRequest(ticker: string, values: FormValues, headlinesText: string): PredictRequest | null {
+export function buildRequest(
+  ticker: string,
+  values: FormValues,
+  headlinesText: string,
+  universe: PredictRequest["universe"] | null = null
+): PredictRequest | null {
   const t = ticker.trim();
   if (!t) return null;
   const financials: Record<string, number> = {};
@@ -35,7 +40,9 @@ export function buildRequest(ticker: string, values: FormValues, headlinesText: 
     .split("\n")
     .map((h) => h.trim())
     .filter(Boolean);
-  return { ticker: t, financials: financials as unknown as PredictRequest["financials"], headlines };
+  const req: PredictRequest = { ticker: t, financials: financials as unknown as PredictRequest["financials"], headlines };
+  if (universe) req.universe = universe;
+  return req;
 }
 
 /** Stable fingerprint: key order and "1e3" vs "1000" don't matter. */
@@ -43,7 +50,7 @@ export function requestSignature(req: PredictRequest): string {
   const fin = Object.entries(req.financials as unknown as Record<string, number>).sort(([a], [b]) =>
     a.localeCompare(b)
   );
-  return JSON.stringify([req.ticker.toUpperCase(), fin, req.headlines]);
+  return JSON.stringify([req.ticker.toUpperCase(), fin, req.headlines, req.universe ?? null]);
 }
 
 export function useScorer() {

@@ -123,7 +123,25 @@ alone does not solve it.
 
 ### Strategy, in order of cost and value
 
-**Phase 1: stop showing a false verdict (small, ship first).**
+**Phase 1: stop showing a false verdict (small, ship first).** *Built
+2026-12-17: `src/company_structure.py`, `data/company_structure.json`,
+`tests/test_company_structure.py`.* Status of each item:
+- The curated list has 10 sourced groups: GRASIM, GODREJIND, ASHOKLEY,
+  M&M, LT and TVSMOTOR on NSE, plus F, GM, CAT and DE in the S&P 500.
+  Bajaj Finserv isn't on it: it is a Financial Services company, which the
+  app already excludes.
+- The API's `/predict` and `/market/overview` now return each company's
+  `structure` and `effective_zone`.
+- The donut counts the adjusted zone and has a neutral "Not comparable"
+  slice.
+- The result card explains the structure and links the source.
+- The overview table shows Z″ for utilities and real estate.
+- On 27 real NSE companies, 6 groups moved to "not comparable", and 3 of
+  the 7 utilities and real-estate companies moved from distress to grey.
+  NTPC, POWERGRID and EMBASSY stay in distress even on Z″: their low
+  retained earnings point to Phase 2's mapping problem.
+
+The original Phase 1 plan:
 - Add a `structure` tag per company: `financial_group` (consolidates a
   lender), `utility`, `real_estate` or `standard`. Start from the NSE
   industry plus a short curated list of groups with a listed lending
@@ -177,3 +195,83 @@ review set. Success means:
 - no AA-or-better rated company shows red without a stated reason;
 - Insolvency Watch's companies, scored on their pre-insolvency years, still
   come out distressed (this guards against over-correcting).
+
+---
+
+## 3. Peer review: Alok Industries (ALOKINDS), 2026-12-17
+
+A reviewer checked the dashboard's ALOKINDS inputs against Alok's FY26
+consolidated statements. The verdict is unchanged: **deep in distress on
+paper**, with Z −5.16. Here is what the review found and what it changes in
+the plan.
+
+### What held up, what didn't
+
+| Input | Screener (Yahoo) | Reported FY26 (per the review) | Verdict |
+|---|---|---|---|
+| Total assets / liabilities | ₹64.7B / ₹280.0B | ₹64.75B / ₹280.02B | Exact |
+| Current assets / liabilities | ₹14.4B / ₹23.5B | ₹14.39B / ₹23.49B | Exact |
+| Retained earnings | −₹249.9B | Reserves & surplus −₹220.24B | Yahoo takes the P&L deficit line only |
+| Sales | ₹36.4B | ₹37.15B | Operating Revenue, our new fallback, is slightly lower |
+| EBIT | −₹4.5B | about −₹1.45B (PBT −₹7.45B + ~₹6.0B interest) | Yahoo's EBIT is about ₹3B lower |
+
+- **Math reproduced here:** Z −5.16 on the screener's inputs and −4.36 on
+  the reported ones. Both are far below 1.81.
+- **Not checked line by line:** the reported figures come from the review's
+  sources (Alok's annual report and aggregators), which I didn't re-check
+  against the annual report.
+
+**What this means for the plan:**
+- **Phase 2's retained-earnings suspicion is confirmed in kind.** Yahoo's
+  "Retained Earnings" for an Ind AS filer is one line of Other equity, not
+  total reserves. For Alok the gap is ~12%; for Grasim it is likely much
+  larger. Phase 2 should use total Other equity, i.e. book equity minus
+  share capital.
+- **EBIT needs its own check.** Recompute it as profit before tax plus
+  finance cost, and flag a gap of more than ~25% against Yahoo's figure.
+  Alok's finance cost also includes non-cash dividends accrued on Reliance's
+  9% preference shares, so EBIT-based ratios overstate cash stress.
+- **The Operating Revenue fallback slightly understates sales** where
+  "other operating revenue" exists (~2% here). That is acceptable for
+  screening, and it was already noted in the RCA.
+
+### What the score can't see: support from a parent company
+
+Verified against CARE's own releases:
+- [Jan 2026](https://www.careratings.com/upload/CompanyFiles/PR/202601120117_Alok_Industries_Limited.pdf):
+  Alok's bank facilities rated **CARE AA+/Stable**.
+- [May 2025](https://www.careratings.com/upload/CompanyFiles/PR/202505120514_Alok_Industries_Limited.pdf):
+  Reliance Industries holds **40.01%** and has given **unconditional,
+  irrevocable corporate guarantees** on the term debt.
+
+CRISIL rated it A/Stable in [Oct 2024](https://crisil.com/mnt/winshare/Ratings/RatingList/RatingDocs/AlokIndustries_October%2015_%202024_RR_353229.html).
+The review's lender split (₹3,500 Cr, SBI and Axis) and its cash-flow
+figures were not verified here.
+
+This is not a structure that *misreads* Altman, unlike Grasim. Alok really
+is insolvent on its own balance sheet. The difference is that a AAA parent
+stands behind its debt. So it should **not** be greyed out as "not
+comparable". It should keep its red zone and gain context, which is exactly
+the Phase 3 "rating disagreement" flag. Alok is the first real case for it.
+Note that the model trained on ALOKINDS, and the dashboard already warns
+about that.
+
+### Phase 3, extended with the review's checklist
+
+| # | Signal | Distress if | Source | Automatable? |
+|---|---|---|---|---|
+| 1 | Operating cash flow vs **cash** interest paid | CFO can't cover cash interest, repeatedly | Yahoo cash-flow statement | Yes |
+| 2 | Debt due within 12 months vs cash and undrawn lines | A "debt wall" | Rating rationales | Partly (manual) |
+| 3 | Credit rating, recent downgrades | D/C grade, multi-notch cuts; or AA+ while the screen says distress (disagreement) | CARE / CRISIL / ICRA releases | Curated list first |
+| 4 | Promoter pledge | More than ~50% of promoter shares pledged | NSE shareholding pattern (nseindia allowed) | Yes, to build |
+| 5 | Auditor "going concern" / emphasis of matter | Present | Annual report | Manual |
+| 6 | Contingent liabilities, guarantees given | Large relative to net worth | Notes to accounts | Manual |
+| 7 | Receivable and payable days, 3–5 years | Rising receivable days or ballooning payable days | Yahoo balance sheet + income statement | Yes |
+
+**Suggested order:**
+1. Signals 1 and 7 (Yahoo data the project already fetches).
+2. Signal 3 as a small curated list in the same pattern as
+   `data/company_structure.json`, with a `credit_support` entry:
+   ALOKINDS → Reliance guarantee, CARE AA+.
+3. Signal 4 from NSE.
+4. Signals 2, 5 and 6 stay a manual checklist shown with the score.
