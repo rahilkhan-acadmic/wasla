@@ -82,6 +82,9 @@ jobs:
       - name: Run company structure tests (structure-adjusted Altman zone)
         run: python tests/test_company_structure.py
 
+      - name: Run Altman input tests (reserves for Indian filers)
+        run: python tests/test_altman_inputs.py
+
       - name: Validate all CloudFormation templates
         run: |
           cfn-lint aws/infrastructure.json aws/ecr-stack.json aws/lambda-stack.json \

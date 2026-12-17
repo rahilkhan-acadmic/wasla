@@ -1,4 +1,5 @@
-import { PredictResponse, Structure } from "../lib/api";
+import { AltmanInputs, PredictResponse, Structure } from "../lib/api";
+import { formatCompact } from "../lib/financials";
 import { ZONE_BY_KEY } from "../lib/zones";
 import ZScoreGauge from "./ZScoreGauge";
 
@@ -36,6 +37,22 @@ function StructureNote({ structure, zone }: { structure: Structure; zone: Predic
         )}
       </p>
     </div>
+  );
+}
+
+/** The Altman values use the company's reserves, not Yahoo's retained-
+ * earnings line (src/altman_inputs.py). Shown only when that changes the
+ * figure materially. */
+function ReservesNote({ inputs }: { inputs: AltmanInputs }) {
+  const inr = (n: number) => formatCompact(n, "INR");
+  return (
+    <p className="muted-note reserves-note">
+      <strong>Altman uses reserves.</strong> Yahoo reports only the &ldquo;retained earnings&rdquo; line (
+      {inr(inputs.retained_earnings_reported)}); the zones above use total reserves from the same balance sheet (
+      {inr(inputs.retained_earnings_used)}: owners&rsquo; equity less share capital and premium). With Yahoo&rsquo;s
+      figure, Z would be {inputs.z_score_reported.toFixed(2)} and Z″ {inputs.z_double_prime_reported.toFixed(2)}. The
+      model&rsquo;s probability still uses Yahoo&rsquo;s figure, as in its training data.
+    </p>
   );
 }
 
@@ -87,6 +104,8 @@ export default function ResultCard({ result, stale = false }: { result: PredictR
           role={structure?.basis === "zpp" ? "lead" : structure ? "none" : "secondary"}
         />
       </div>
+
+      {result.altman_inputs?.material && <ReservesNote inputs={result.altman_inputs} />}
 
       <div className="chips">
         <span className={`chip ${result.cash_burning ? "chip-warn" : ""}`}>

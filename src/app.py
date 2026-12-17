@@ -38,6 +38,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 import auth
+import altman_inputs
 import company_structure
 from features import build_feature_row, financials_from_dict, FEATURE_NAMES
 from altman_zscore import classify_zone
@@ -93,6 +94,10 @@ class PredictRequest(BaseModel):
     # ticker's suffix and the index snapshots are used.
     universe: Optional[str] = Field(None, description="nse or us")
     industry: Optional[str] = None
+    # Retained earnings for the Altman zone only (an Indian filer's reserves,
+    # from /companies or /lookup's altman_retained_earnings); the model
+    # still uses financials.retained_earnings. See src/altman_inputs.py.
+    altman_retained_earnings: Optional[float] = None
 
 
 class SourceOut(BaseModel):
@@ -110,6 +115,16 @@ class StructureOut(BaseModel):
     sources: list[SourceOut] = Field(default_factory=list)
 
 
+class AltmanInputsOut(BaseModel):
+    """Set when the Altman values use a corrected retained-earnings figure
+    (src/altman_inputs.py). The *_reported fields are what Yahoo's figure gives."""
+    retained_earnings_used: float
+    retained_earnings_reported: float
+    z_score_reported: float
+    z_double_prime_reported: float
+    material: bool
+
+
 class PredictResponse(BaseModel):
     ticker: str
     probability_distressed: float
@@ -122,6 +137,7 @@ class PredictResponse(BaseModel):
     # The zone to lead with: the Z zone, the Z'' zone, or "not_comparable".
     effective_zone: str
     structure: Optional[StructureOut] = None
+    altman_inputs: Optional[AltmanInputsOut] = None
 
 
 class ModelInfoResponse(BaseModel):
@@ -156,9 +172,9 @@ def _with_structure(scores: dict, symbol: str, universe: Optional[str], industry
 
 def _run_prediction(ticker: str, fin_dict: dict, headlines: list[str],
                     universe: Optional[str] = None, industry: Optional[str] = None,
-                    lookup: bool = True) -> PredictResponse:
+                    lookup: bool = True, altman_re: Optional[float] = None) -> PredictResponse:
     model = get_model()
-    scores = scoring.score_one(model, fin_dict, headlines)
+    scores = altman_inputs.apply(scoring.score_one(model, fin_dict, headlines), fin_dict, altman_re)
     if lookup and not industry:
         industry, universe = _snapshot_industry(ticker, universe)
     return PredictResponse(ticker=ticker, **_with_structure(scores, ticker, universe, industry))
@@ -176,7 +192,8 @@ def health():
 @app.post("/predict", response_model=PredictResponse)
 def predict(req: PredictRequest, claims: dict = Depends(auth.require_auth)):
     fin_dict = req.financials.model_dump()
-    return _run_prediction(req.ticker, fin_dict, req.headlines, req.universe, req.industry)
+    return _run_prediction(req.ticker, fin_dict, req.headlines, req.universe, req.industry,
+                           altman_re=req.altman_retained_earnings)
 
 
 @app.post("/predict/demo/{ticker}", response_model=PredictResponse)
@@ -246,6 +263,9 @@ class CompanyFinancialsOut(BaseModel):
     missing: list[str]
     complete: bool
     note: Optional[str] = None  # e.g. statements in a different currency
+    # Indian filers: reserves to use as retained earnings in the Altman zone
+    # (send back as PredictRequest.altman_retained_earnings). None elsewhere.
+    altman_retained_earnings: Optional[float] = None
 
 
 class LookupResponse(BaseModel):
@@ -269,6 +289,7 @@ def _company_out(rec: dict, source: str, fetched_at: Optional[str]) -> CompanyFi
         missing=rec["missing"],
         complete=rec["complete"],
         note=rec.get("note"),
+        altman_retained_earnings=altman_inputs.reserves_from_detail(rec.get("detail"), rec.get("yahoo_ticker")),
     )
 
 
@@ -414,6 +435,9 @@ class OverviewCompany(BaseModel):
     loss_making: bool
     effective_zone: str
     structure: Optional[StructureOut] = None
+    # Altman values use the company's reserves rather than Yahoo's retained
+    # earnings line, and that changed the figure materially (altman_inputs.py).
+    reserves_adjusted: bool = False
 
 
 class UnscoredCompany(BaseModel):
@@ -489,6 +513,8 @@ def _build_overview(snap: dict, model, model_version: Optional[str],
             continue
         band = scoring.risk_band(s["probability_distressed"])
         out.bands[band] += 1
+        s = altman_inputs.apply(s, c["financials"],
+                                altman_inputs.reserves_from_detail(c.get("detail"), c.get("yahoo_ticker")))
         adj = _with_structure(s, c["symbol"], u.id, c.get("industry"))
         out.zones[adj["effective_zone"]] += 1
         kind = adj["structure"]["kind"]
@@ -500,6 +526,7 @@ def _build_overview(snap: dict, model, model_version: Optional[str],
             z_double_prime=s["z_double_prime"], z_double_prime_zone=s["z_double_prime_zone"],
             loss_making=s["cash_burning"],
             effective_zone=adj["effective_zone"], structure=adj["structure"],
+            reserves_adjusted=bool(s["altman_inputs"] and s["altman_inputs"]["material"]),
         ))
     for c in companies:
         if not c.get("complete"):

@@ -828,6 +828,10 @@ form textarea {
   color: var(--text-muted);
 }
 
+.reserves-note {
+  margin: 0.75rem 0;
+}
+
 .error-note {
   color: var(--critical-text);
   font-size: 0.85rem;

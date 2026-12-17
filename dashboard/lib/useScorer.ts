@@ -22,7 +22,8 @@ export function buildRequest(
   ticker: string,
   values: FormValues,
   headlinesText: string,
-  universe: PredictRequest["universe"] | null = null
+  universe: PredictRequest["universe"] | null = null,
+  altmanRetainedEarnings: number | null = null
 ): PredictRequest | null {
   const t = ticker.trim();
   if (!t) return null;
@@ -42,6 +43,7 @@ export function buildRequest(
     .filter(Boolean);
   const req: PredictRequest = { ticker: t, financials: financials as unknown as PredictRequest["financials"], headlines };
   if (universe) req.universe = universe;
+  if (altmanRetainedEarnings !== null) req.altman_retained_earnings = altmanRetainedEarnings;
   return req;
 }
 
@@ -50,7 +52,13 @@ export function requestSignature(req: PredictRequest): string {
   const fin = Object.entries(req.financials as unknown as Record<string, number>).sort(([a], [b]) =>
     a.localeCompare(b)
   );
-  return JSON.stringify([req.ticker.toUpperCase(), fin, req.headlines, req.universe ?? null]);
+  return JSON.stringify([
+    req.ticker.toUpperCase(),
+    fin,
+    req.headlines,
+    req.universe ?? null,
+    req.altman_retained_earnings ?? null,
+  ]);
 }
 
 export function useScorer() {

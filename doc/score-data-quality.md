@@ -207,10 +207,35 @@ pages, Rs lakh) compared with the snapshot's Yahoo values (Rs crore below):
   25,755 Cr, equity 55,277 Cr, PBT 444 Cr, finance costs 895 Cr). Finding a
   company's filing ID still needs the NSE listing API, which is blocked
   from here (Akamai), so this is not automated yet.
-- **Next.** The snapshot now records the rows needed for RE′ (`detail`:
-  share capital, premium, owners' equity, NCI, pretax income, interest).
-  After the next refresh, measure the RE gap across all 250 companies, then
-  switch the displayed Altman zone to RE′.
+- **Across the index (2026-12-17 refresh, 203 complete NSE companies, all
+  with the detail rows).** RE′ ÷ Yahoo RE has a median of 1.13: for most
+  companies Yahoo's figure is close enough. 37 of 201 are understated by
+  more than 1.5×, mostly government-owned companies that move profits to a
+  general reserve: POWERGRID 21×, ONGC 8.7×, NTPC 8.5×, BPCL 4×, OIL 2.5×.
+- **The EBIT cross-check is circular.** Yahoo's EBIT equals pretax income
+  plus interest expense for all 203 companies, so that comparison proves
+  nothing. The filing check above (within 0.5–4%) is the real one.
+- **Built (this PR): the Altman zone uses RE′ for Indian filers.**
+  `src/altman_inputs.py` computes RE′ from the snapshot's `detail` block
+  (`.NS`/`.BO` tickers only, and only when owners' equity and share capital
+  are both known). It recomputes Z, Z″ and their zones; the model's
+  probability is untouched. `/companies` and `/lookup` return
+  `altman_retained_earnings`. The dashboard sends it with `/predict` only
+  while the retained-earnings box still holds the loaded figure, so a value
+  the user typed is scored as typed. The result card shows a note when RE′
+  differs from Yahoo's figure by more than 25%. The overview table marks
+  those rows with †.
+- **Effect: 8 zone changes, all upward.** Distress → grey: NTPC (Z″ 0.97 →
+  1.91), POWERGRID (0.75 → 1.65), JSWENERGY (0.89 → 1.10), ONGC (Z 1.55 →
+  2.12), OIL (1.52 → 1.90), TATASTEEL (1.72 → 1.85). Grey → safe: BPCL
+  (2.86 → 3.24), BHEL (2.67 → 3.22). Vodafone Idea gets worse (−0.25 →
+  −0.67), as it should. EMBASSY (a REIT: unit capital and distributions
+  make its reserves negative) falls from 0.28 to −0.17 and needs its own
+  treatment, not this one.
+- **Still open.** (a) The model's own input: re-fetch India training rows
+  with RE′ and retrain, a separate, deliberate step. (b) Standalone filings
+  for groups need a filing-ID source; the NSE listing API is blocked from
+  here. (c) REITs/InvITs (EMBASSY) need their own structure kind.
 
 **Phase 3: a second opinion that ignores accounting structure (medium).**
 Signals that a holding structure cannot distort, shown next to the score:
