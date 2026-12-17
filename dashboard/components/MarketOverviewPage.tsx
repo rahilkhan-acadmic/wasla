@@ -20,6 +20,7 @@ type SortKey = "probability" | "name" | "industry" | "z";
 /** The Altman score the table shows: Z'' for utilities and real estate,
  * the classic Z otherwise (src/company_structure.py). */
 function shownZ(c: OverviewCompany): number {
+  if (c.structure?.basis === "standalone" && c.structure.standalone) return c.structure.standalone.z_score;
   return c.structure?.basis === "zpp" ? c.z_double_prime : c.z_score;
 }
 
@@ -37,6 +38,7 @@ function AltmanCell({ c }: { c: OverviewCompany }) {
   return (
     <span title={title}>
       {s?.basis === "zpp" && <span className="muted-cell">Z″ </span>}
+      {s?.basis === "standalone" && <span className="muted-cell">Parent Z </span>}
       {shownZ(c).toFixed(2)}{" "}
       <span className="muted-cell">
         {zone.key === "not_comparable" ? "not comparable" : zone.key}

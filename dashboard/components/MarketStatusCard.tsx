@@ -91,6 +91,7 @@ export default function MarketStatusCard({
     return c;
   }, [data]);
   const zppCount = (data?.structures?.utility ?? 0) + (data?.structures?.real_estate ?? 0);
+  const standaloneCount = (data?.companies ?? []).filter((c) => c.structure?.basis === "standalone").length;
 
   const notApplicable = data?.unscored.filter((u) => u.category === "not_applicable").length ?? 0;
 
@@ -162,13 +163,18 @@ export default function MarketStatusCard({
             </>
           )}
           .{" "}
-          {view === "zone" && (zppCount > 0 || zoneCounts.not_comparable > 0) && (
+          {view === "zone" && (zppCount > 0 || standaloneCount > 0 || zoneCounts.not_comparable > 0) && (
             <>
-              Zones are structure-adjusted: {zppCount > 0 && <>{zppCount} utilities and real-estate companies use Z″</>}
-              {zppCount > 0 && zoneCounts.not_comparable > 0 && "; "}
-              {zoneCounts.not_comparable > 0 && (
-                <>{zoneCounts.not_comparable} groups with a lending arm aren’t comparable</>
-              )}
+              Zones are structure-adjusted:{" "}
+              {[
+                zppCount > 0 && `${zppCount} utilities and real-estate companies use Z″`,
+                standaloneCount > 0 &&
+                  `${standaloneCount} ${standaloneCount === 1 ? "group" : "groups"} with a lending arm use the parent company’s own figures`,
+                zoneCounts.not_comparable > 0 &&
+                  `${zoneCounts.not_comparable} ${zoneCounts.not_comparable === 1 ? "group" : "groups"} with a lending arm aren’t comparable`,
+              ]
+                .filter(Boolean)
+                .join("; ")}
               .{" "}
             </>
           )}
