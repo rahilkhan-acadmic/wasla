@@ -3,6 +3,80 @@
 Scratch file for session handoff. Read this first when picking the
 session back up.
 
+## 2026-12-17 (later): structure-adjusted Altman zone (#66, deployed)
+
+Phase 1 of the Grasim strategy (`doc/score-data-quality.md` section 2).
+Merged and deployed 13:02 UTC: image `de738d7`; `/health` 200;
+`/market/overview` still 401 without a token.
+
+**What it does:**
+
+| Structure | How it's found | Zone counted |
+|---|---|---|
+| Group with a lending arm | Curated in `data/company_structure.json`, one source each. NSE: GRASIM, GODREJIND, ASHOKLEY, M&M, LT, TVSMOTOR. US: F, GM, CAT, DE | **Not comparable** (neutral grey) |
+| Utility / power | Index industry (NSE `Power`, S&P `Utilities`) | Z'' zone |
+| Real estate | NSE `Realty`, S&P `Real Estate` | Z'' zone |
+| Everything else | -- | Classic Z zone |
+
+- **Code:** `src/company_structure.py`.
+- **API:** `/predict` and `/market/overview` return `structure` and
+  `effective_zone`; the overview also returns `zones` and `structures`
+  counts. The raw Z and Z'' values and zones are unchanged.
+- **Industry lookup:** `/predict` looks the industry up in the snapshots.
+  The dashboard now sends the loaded company's `universe`.
+- **Dashboard:**
+  - donut: a "Not comparable" slice and an adjustment note;
+  - result card: a structure box with its source link, and the gauges say
+    which score is used;
+  - overview table: shows Z'' for utilities and real estate, with the
+    reason on hover.
+- **Test:** `tests/test_company_structure.py`, in CI and the CLAUDE.md list.
+- **On 27 real NSE companies:**
+  - all 6 groups became "not comparable";
+  - PRESTIGE, GODREJPROP, NHPC and TATAPOWER moved from distress to grey;
+  - **NTPC, POWERGRID and EMBASSY stay in distress even on Z''.** Their
+    retained earnings look too low (Phase 2).
+- **Not verified live:** the logged-in dashboard, because the sandbox
+  can't log in. To check:
+  - load GRASIM in Company Score: expect the "Group with a lending arm"
+    box;
+  - the market donut: expect a grey slice;
+  - NTPC in Market Overview: expect "Z''".
+
+**Peer review of Alok Industries** (section 3 of the doc). The reviewer
+checked ALOKINDS against its FY26 consolidated statements:
+- The balance sheet inputs match exactly, and Z -5.16 reproduces.
+- **Yahoo's "retained earnings" is only the accumulated-loss line**
+  (-249.9B vs reserves -220.2B). This confirms the Phase 2 suspicion.
+- **Yahoo's EBIT is about 3B worse** than PBT + finance cost. Add an EBIT
+  cross-check in Phase 2.
+- **Credit support,** verified on CARE's releases: CARE AA+/Stable
+  (Jan 2026), and Reliance holds 40.01% with unconditional guarantees on
+  the term debt. Alok really is insolvent on paper, so it stays red. It
+  should gain a Phase 3 "credit support / rating disagreement" flag, not
+  be greyed out.
+- Phase 3 now carries the review's 7-point checklist, each signal marked
+  automatable or manual.
+
+**Next:**
+1. **Check the Dec 22 retrain** (Tue 18:10 UTC): India rows back (about
+   51 records), plus the candidate's AUC and decision.
+2. **Check Phase 1 on the live dashboard** (see above).
+3. **Grasim Phase 2:**
+   - retained earnings = total Other equity (book equity minus share
+     capital), verified on 2-3 annual reports first;
+   - the EBIT cross-check;
+   - standalone XBRL for groups.
+4. **Phase 3:**
+   - start with CFO vs cash interest and receivable/payable days (Yahoo
+     data already fetched);
+   - a curated `credit_support` list (ALOKINDS first).
+5. **Snapshot guard:** fail loudly when `complete_count` drops by more
+   than half week on week.
+6. **Event Watch:** step 4 (Bitcoin intraday) still needs a BTC data host
+   allowed; step 5 (RAG agent) after it.
+7. **Dependabot PRs #59-#63** are still unreviewed.
+
 ## 2026-12-17: all-zero scores fixed; insolvency tickers (#64, deployed)
 
 **Symptom:** the market status donut and Market Overview showed 0
@@ -74,15 +148,7 @@ The likely cause is an EDGAR revenue-tag change (`Revenues` ->
   4. teach the model.
 - **Not started; pick a phase.**
 
-**Next:**
-1. Check the Dec 22 retrain: India rows back, plus the candidate's AUC.
-2. Recommended small follow-up: fail a snapshot loudly when
-   `complete_count` drops by more than half week on week, instead of
-   publishing an empty `latest.json`.
-3. Choose a Grasim strategy phase (phase 1 is small).
-4. Event Watch step 4 (Bitcoin intraday) still needs a BTC data host
-   allowed; step 5 (RAG agent) after it.
-5. Dependabot PRs #59-#63 are still unreviewed.
+*(Next steps moved to the section above.)*
 
 ## 2026-11-25: retrain could never promote -- fixed (#52, deployed)
 
