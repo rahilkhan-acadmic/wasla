@@ -38,6 +38,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 import auth
+import company_structure
 from features import build_feature_row, financials_from_dict, FEATURE_NAMES
 from altman_zscore import classify_zone
 import model_loader
@@ -85,9 +86,28 @@ class FinancialsIn(BaseModel):
 
 
 class PredictRequest(BaseModel):
-    ticker: str = Field(..., description="Ticker symbol, for display purposes only")
+    ticker: str = Field(..., description="Ticker symbol; also used to look up the company's structure")
     financials: FinancialsIn
     headlines: list[str] = Field(default_factory=list)
+    # Optional context for the structure-adjusted zone. Without them the
+    # ticker's suffix and the index snapshots are used.
+    universe: Optional[str] = Field(None, description="nse or us")
+    industry: Optional[str] = None
+
+
+class SourceOut(BaseModel):
+    label: str
+    url: str
+
+
+class StructureOut(BaseModel):
+    """How the company is built, and so which Altman zone is fair to show
+    (src/company_structure.py)."""
+    kind: str  # standard | financial_group | utility | real_estate
+    label: str
+    reason: str = ""
+    basis: Optional[str] = None  # "z", "zpp", or None (no comparable zone)
+    sources: list[SourceOut] = Field(default_factory=list)
 
 
 class PredictResponse(BaseModel):
@@ -99,6 +119,9 @@ class PredictResponse(BaseModel):
     z_double_prime_zone: str
     news_sentiment: float
     cash_burning: bool
+    # The zone to lead with: the Z zone, the Z'' zone, or "not_comparable".
+    effective_zone: str
+    structure: Optional[StructureOut] = None
 
 
 class ModelInfoResponse(BaseModel):
@@ -108,9 +131,37 @@ class ModelInfoResponse(BaseModel):
     s3_key: Optional[str] = None
 
 
-def _run_prediction(ticker: str, fin_dict: dict, headlines: list[str]) -> PredictResponse:
+def _snapshot_industry(symbol: str, universe: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """(industry, universe) of an index company, from the weekly snapshots.
+    A bare ticker found in both indexes (HAL) is ambiguous: no industry."""
+    sym, uni = company_structure.normalise(symbol, universe)
+    hits = []
+    for uid in ([uni] if uni in market_data.UNIVERSES else list(market_data.UNIVERSES)):
+        try:
+            snap = market_data.load_snapshot(universe=uid)
+        except Exception:
+            snap = None
+        c = market_data.find_company(snap, sym)
+        if c:
+            hits.append((c.get("industry"), uid))
+    return hits[0] if len(hits) == 1 else (None, uni)
+
+
+def _with_structure(scores: dict, symbol: str, universe: Optional[str], industry: Optional[str]) -> dict:
+    s = company_structure.classify(symbol, universe, industry)
+    return {**scores, "structure": s,
+            "effective_zone": company_structure.effective_zone(s, scores["z_score_zone"],
+                                                               scores["z_double_prime_zone"])}
+
+
+def _run_prediction(ticker: str, fin_dict: dict, headlines: list[str],
+                    universe: Optional[str] = None, industry: Optional[str] = None,
+                    lookup: bool = True) -> PredictResponse:
     model = get_model()
-    return PredictResponse(ticker=ticker, **scoring.score_one(model, fin_dict, headlines))
+    scores = scoring.score_one(model, fin_dict, headlines)
+    if lookup and not industry:
+        industry, universe = _snapshot_industry(ticker, universe)
+    return PredictResponse(ticker=ticker, **_with_structure(scores, ticker, universe, industry))
 
 
 @app.get("/health")
@@ -125,7 +176,7 @@ def health():
 @app.post("/predict", response_model=PredictResponse)
 def predict(req: PredictRequest, claims: dict = Depends(auth.require_auth)):
     fin_dict = req.financials.model_dump()
-    return _run_prediction(req.ticker, fin_dict, req.headlines)
+    return _run_prediction(req.ticker, fin_dict, req.headlines, req.universe, req.industry)
 
 
 @app.post("/predict/demo/{ticker}", response_model=PredictResponse)
@@ -138,7 +189,7 @@ def predict_demo(ticker: str, claims: dict = Depends(auth.require_auth)):
     match = next((c for c in companies if c["ticker"] == ticker), None)
     if match is None:
         raise HTTPException(status_code=404, detail=f"{ticker} not found in sample dataset")
-    return _run_prediction(ticker, match["financials"], match.get("headlines", []))
+    return _run_prediction(ticker, match["financials"], match.get("headlines", []), lookup=False)
 
 
 @app.get("/model/info", response_model=ModelInfoResponse)
@@ -361,6 +412,8 @@ class OverviewCompany(BaseModel):
     z_double_prime: float
     z_double_prime_zone: str
     loss_making: bool
+    effective_zone: str
+    structure: Optional[StructureOut] = None
 
 
 class UnscoredCompany(BaseModel):
@@ -391,6 +444,11 @@ class MarketOverviewResponse(BaseModel):
     # reported separately because it overlaps the risk bands.
     loss_making: int = 0
     ebit_known: int = 0
+    # Scored companies by structure-adjusted zone (safe/grey/distress/
+    # not_comparable) and by structure kind.
+    zones: dict[str, int] = Field(default_factory=lambda: {
+        "safe": 0, "grey": 0, "distress": 0, "not_comparable": 0})
+    structures: dict[str, int] = Field(default_factory=dict)
     companies: list[OverviewCompany] = Field(default_factory=list)
     unscored: list[UnscoredCompany] = Field(default_factory=list)
 
@@ -431,12 +489,17 @@ def _build_overview(snap: dict, model, model_version: Optional[str],
             continue
         band = scoring.risk_band(s["probability_distressed"])
         out.bands[band] += 1
+        adj = _with_structure(s, c["symbol"], u.id, c.get("industry"))
+        out.zones[adj["effective_zone"]] += 1
+        kind = adj["structure"]["kind"]
+        out.structures[kind] = out.structures.get(kind, 0) + 1
         out.companies.append(OverviewCompany(
             symbol=c["symbol"], name=c["name"], industry=c.get("industry"), as_of=c.get("as_of"),
             probability_distressed=s["probability_distressed"], band=band,
             z_score=s["z_score"], z_score_zone=s["z_score_zone"],
             z_double_prime=s["z_double_prime"], z_double_prime_zone=s["z_double_prime_zone"],
             loss_making=s["cash_burning"],
+            effective_zone=adj["effective_zone"], structure=adj["structure"],
         ))
     for c in companies:
         if not c.get("complete"):

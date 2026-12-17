@@ -123,7 +123,25 @@ alone does not solve it.
 
 ### Strategy, in order of cost and value
 
-**Phase 1: stop showing a false verdict (small, ship first).**
+**Phase 1: stop showing a false verdict (small, ship first).** *Built
+2026-12-17: `src/company_structure.py`, `data/company_structure.json`,
+`tests/test_company_structure.py`.* Status of each item:
+- The curated list has 10 sourced groups: GRASIM, GODREJIND, ASHOKLEY,
+  M&M, LT and TVSMOTOR on NSE, plus F, GM, CAT and DE in the S&P 500.
+  Bajaj Finserv isn't on it: it is a Financial Services company, which the
+  app already excludes.
+- The API's `/predict` and `/market/overview` now return each company's
+  `structure` and `effective_zone`.
+- The donut counts the adjusted zone and has a neutral "Not comparable"
+  slice.
+- The result card explains the structure and links the source.
+- The overview table shows Z″ for utilities and real estate.
+- On 27 real NSE companies, 6 groups moved to "not comparable", and 3 of
+  the 7 utilities and real-estate companies moved from distress to grey.
+  NTPC, POWERGRID and EMBASSY stay in distress even on Z″: their low
+  retained earnings point to Phase 2's mapping problem.
+
+The original Phase 1 plan:
 - Add a `structure` tag per company: `financial_group` (consolidates a
   lender), `utility`, `real_estate` or `standard`. Start from the NSE
   industry plus a short curated list of groups with a listed lending

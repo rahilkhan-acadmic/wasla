@@ -710,6 +710,40 @@ form textarea {
   color: var(--text-secondary);
 }
 
+.gauge-tag {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.gauges-muted .gauge-track,
+.gauges-muted .zone-label {
+  opacity: 0.45;
+}
+
+.structure-note {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.structure-note p {
+  margin: 0;
+}
+
+.structure-note p + p {
+  margin-top: 0.4rem;
+}
+
+.zone-not_comparable {
+  color: var(--text-secondary);
+}
+.zone-not_comparable .zone-icon {
+  background: var(--baseline);
+  color: var(--text);
+}
+
 .gauge-score {
   font-weight: 600;
   font-variant-numeric: tabular-nums;

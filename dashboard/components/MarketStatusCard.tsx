@@ -11,6 +11,7 @@ import {
   isUniverse,
 } from "../lib/api";
 import { routeHref } from "../lib/routes";
+import { ZONES } from "../lib/zones";
 import RiskDonut from "./RiskDonut";
 import StatusDonut from "./StatusDonut";
 
@@ -20,14 +21,9 @@ import StatusDonut from "./StatusDonut";
 
 type View = "zone" | "risk";
 
-// Altman's own zones for the classic Z-score (thresholds 1.81 / 2.99, see
-// src/altman_zscore.py), in the status colours: distress red, grey yellow,
-// safe green.
-const ZONES = [
-  { key: "safe", label: "Safe zone", icon: "✓", colorVar: "var(--status-good)", toneClass: "zone-safe", note: "Z above 2.99" },
-  { key: "grey", label: "Grey zone", icon: "!", colorVar: "var(--status-warning)", toneClass: "zone-grey", note: "Z 1.81–2.99" },
-  { key: "distress", label: "Distress zone", icon: "✕", colorVar: "var(--status-critical)", toneClass: "zone-distress", note: "Z below 1.81" },
-];
+// Altman zones, structure-adjusted (lib/zones.ts): classic Z for most
+// companies, Z'' for utilities and real estate, "not comparable" for groups
+// that consolidate a lender.
 
 /** .NS/.BO tickers are Indian; a bare ticker could be either market. */
 function tickerMarket(ticker: string): Universe | null {
@@ -87,10 +83,14 @@ export default function MarketStatusCard({
   const marked = result && resultUniverse === universe ? result : null;
 
   const zoneCounts = useMemo(() => {
-    const c: Record<string, number> = { safe: 0, grey: 0, distress: 0 };
-    for (const co of data?.companies ?? []) c[co.z_score_zone] = (c[co.z_score_zone] ?? 0) + 1;
+    const c: Record<string, number> = { safe: 0, grey: 0, distress: 0, not_comparable: 0 };
+    for (const co of data?.companies ?? []) {
+      const z = co.effective_zone ?? co.z_score_zone;
+      c[z] = (c[z] ?? 0) + 1;
+    }
     return c;
   }, [data]);
+  const zppCount = (data?.structures?.utility ?? 0) + (data?.structures?.real_estate ?? 0);
 
   const notApplicable = data?.unscored.filter((u) => u.category === "not_applicable").length ?? 0;
 
@@ -136,8 +136,10 @@ export default function MarketStatusCard({
           <StatusDonut
             size={150}
             centerLabel="companies"
-            segments={ZONES.map((z) => ({ ...z, count: zoneCounts[z.key] ?? 0 }))}
-            highlight={marked?.z_score_zone ?? null}
+            segments={ZONES.filter((z) => z.key !== "not_comparable" || zoneCounts.not_comparable > 0).map(
+              (z) => ({ ...z, count: zoneCounts[z.key] ?? 0 })
+            )}
+            highlight={marked ? marked.effective_zone ?? marked.z_score_zone : null}
             highlightLabel={marked ? marked.ticker : "this company"}
           />
         ) : (
@@ -159,7 +161,18 @@ export default function MarketStatusCard({
               doesn’t apply)
             </>
           )}
-          . Model {data.model_version ?? "—"}.{" "}
+          .{" "}
+          {view === "zone" && (zppCount > 0 || zoneCounts.not_comparable > 0) && (
+            <>
+              Zones are structure-adjusted: {zppCount > 0 && <>{zppCount} utilities and real-estate companies use Z″</>}
+              {zppCount > 0 && zoneCounts.not_comparable > 0 && "; "}
+              {zoneCounts.not_comparable > 0 && (
+                <>{zoneCounts.not_comparable} groups with a lending arm aren’t comparable</>
+              )}
+              .{" "}
+            </>
+          )}
+          Model {data.model_version ?? "—"}.{" "}
           {marked ? (
             <>
               <strong>{marked.ticker}</strong> is outlined in its {view === "zone" ? "zone" : "band"}.{" "}

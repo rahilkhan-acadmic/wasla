@@ -10,11 +10,37 @@ import {
   getMarketOverview,
 } from "../lib/api";
 import { routeHref } from "../lib/routes";
+import { ZONE_BY_KEY } from "../lib/zones";
 import CollapsibleCard from "./CollapsibleCard";
 import RefreshControl from "./RefreshControl";
 import RiskDonut, { BAND_META } from "./RiskDonut";
 
 type SortKey = "probability" | "name" | "industry" | "z";
+
+/** The Altman score the table shows: Z'' for utilities and real estate,
+ * the classic Z otherwise (src/company_structure.py). */
+function shownZ(c: OverviewCompany): number {
+  return c.structure?.basis === "zpp" ? c.z_double_prime : c.z_score;
+}
+
+function AltmanCell({ c }: { c: OverviewCompany }) {
+  const s = c.structure;
+  const zone = ZONE_BY_KEY[c.effective_zone ?? (c.z_score_zone as OverviewCompany["effective_zone"])];
+  const title =
+    s && s.kind !== "standard"
+      ? `${s.label}. ${s.reason} Classic Z ${c.z_score.toFixed(2)} (${c.z_score_zone}), Z″ ${c.z_double_prime.toFixed(2)} (${c.z_double_prime_zone}).`
+      : undefined;
+  return (
+    <span title={title}>
+      {s?.basis === "zpp" && <span className="muted-cell">Z″ </span>}
+      {shownZ(c).toFixed(2)}{" "}
+      <span className="muted-cell">
+        {zone.key === "not_comparable" ? "not comparable" : zone.key}
+      </span>
+      {title && <span className="sr-only"> ({title})</span>}
+    </span>
+  );
+}
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -103,7 +129,7 @@ export default function MarketOverviewPage({ universe = "nse" }: { universe?: Un
       probability: (a, b) => a.probability_distressed - b.probability_distressed,
       name: (a, b) => a.symbol.localeCompare(b.symbol),
       industry: (a, b) => (a.industry ?? "").localeCompare(b.industry ?? "") || a.symbol.localeCompare(b.symbol),
-      z: (a, b) => a.z_score - b.z_score,
+      z: (a, b) => shownZ(a) - shownZ(b),
     };
     return [...filtered].sort((a, b) => dir * cmp[sort.key](a, b));
   }, [data, band, industry, query, lossOnly, sort]);
@@ -302,7 +328,7 @@ export default function MarketOverviewPage({ universe = "nse" }: { universe?: Un
                     </span>
                   </td>
                   <td className="num">
-                    {c.z_score.toFixed(2)} <span className="muted-cell">{c.z_score_zone}</span>
+                    <AltmanCell c={c} />
                   </td>
                   <td>{c.loss_making ? <span className="chip chip-warn">Loss</span> : <span className="muted-cell">Profit</span>}</td>
                 </tr>

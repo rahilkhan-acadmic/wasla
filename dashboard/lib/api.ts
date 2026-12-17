@@ -23,7 +23,22 @@ export interface PredictRequest {
   ticker: string;
   financials: Financials;
   headlines: string[];
+  // Market of the company, so the API can find its structure (see Structure).
+  universe?: "nse" | "us";
 }
+
+/** How a company is built, and so which Altman zone is fair to show
+ * (src/company_structure.py). */
+export type StructureKind = "standard" | "financial_group" | "utility" | "real_estate";
+export interface Structure {
+  kind: StructureKind;
+  label: string;
+  reason: string;
+  basis: "z" | "zpp" | null; // null: no comparable Altman zone
+  sources: { label: string; url: string }[];
+}
+/** safe | grey | distress | not_comparable */
+export type EffectiveZone = "safe" | "grey" | "distress" | "not_comparable";
 
 export interface PredictResponse {
   ticker: string;
@@ -34,6 +49,8 @@ export interface PredictResponse {
   z_double_prime_zone: string;
   news_sentiment: number;
   cash_burning: boolean;
+  effective_zone: EffectiveZone;
+  structure: Structure | null;
 }
 
 export interface ModelInfoResponse {
@@ -169,6 +186,8 @@ export interface OverviewCompany {
   z_double_prime: number;
   z_double_prime_zone: string;
   loss_making: boolean;
+  effective_zone: EffectiveZone;
+  structure: Structure | null;
 }
 
 export interface UnscoredCompany {
@@ -191,6 +210,8 @@ export interface MarketOverviewResponse {
   bands: Record<RiskBand, number>;
   loss_making: number;
   ebit_known: number;
+  zones?: Record<EffectiveZone, number>;
+  structures?: Partial<Record<StructureKind, number>>;
   companies: OverviewCompany[];
   unscored: UnscoredCompany[];
 }

@@ -143,7 +143,14 @@ export default function CompanyScorePage({
     autoScorePending.current = true;
   }, []);
 
-  const request = buildRequest(ticker, values, headlines);
+  // The loaded company's market, while the ticker box still names it: lets
+  // the API find its structure (e.g. HAL is on both NSE and NYSE).
+  const typedNow = ticker.trim().toUpperCase();
+  const loadedMarket =
+    filled && (typedNow === filled.company.symbol || typedNow === filled.company.yahoo_ticker)
+      ? marketOf(filled.company)
+      : null;
+  const request = buildRequest(ticker, values, headlines, loadedMarket);
   const unchanged = !!request && !!result && requestSignature(request) === scorer.scoredSignature;
   // A result is on screen but the inputs have moved on since it was scored.
   const resultStale = !!result && scorer.scoredSignature !== null && !unchanged;
