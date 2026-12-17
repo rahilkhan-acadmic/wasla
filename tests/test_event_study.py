@@ -126,10 +126,36 @@ def test_trade_outcomes_daily_proxies():
     print("PASS: trade outcomes: gap-and-go and follow-through daily proxies, costs, no-trade days")
 
 
+def test_rbi_surprise_from_ois():
+    # 60 quiet days (1M/1Y OIS +-1 bp); RBI on day 20 moves 1M -13 bp (dovish
+    # surprise), on day 40 moves 1Y +30 bp only (path surprise, hawkish), on
+    # day 50 moves 1 bp (as expected).
+    days = _weekdays("2023-01-02", 60)
+    ois, m1, y1 = {}, 6.5, 6.8
+    for i, d in enumerate(days):
+        step = 0.01 if i % 2 else -0.01
+        if i == 20:
+            m1 -= 0.13
+        elif i == 40:
+            y1 += 0.30
+        else:
+            m1 += step
+            y1 += step
+        ois[d] = {"1M": round(m1, 4), "1Y": round(y1, 4)}
+    ev = lambda i: {"id": f"rbi-{days[i]}", "type": "rbi_mpc", "date": days[i]}  # noqa: E731
+    out = es.rbi_surprises([ev(20), ev(40), ev(50)], ois)["by_event"]
+    a, b, c = out[f"rbi-{days[20]}"], out[f"rbi-{days[40]}"], out[f"rbi-{days[50]}"]
+    assert a["surprise"] and a["direction"] == "dovish" and a["ois_1m_bp"] == -13.0, a
+    assert b["surprise"] and b["direction"] == "hawkish" and b["ois_1y_bp"] == 30.0, b
+    assert not c["surprise"] and c["direction"] == "as expected", c
+    print("PASS: RBI surprise from OIS: 1M drop -> dovish, 1Y jump -> hawkish (path), quiet day -> as expected")
+
+
 if __name__ == "__main__":
     test_reaction_day_mapping()
     test_day_metrics_math()
     test_study_detects_bigger_moves_and_gap_and_go()
     test_bootstrap_is_deterministic_and_directional()
     test_trade_outcomes_daily_proxies()
+    test_rbi_surprise_from_ois()
     print("\nAll event study tests passed.")

@@ -404,8 +404,17 @@ authenticated routes manually via the dashboard.
     data/events/fetch_index_history.py). Event Watch section built
     (dashboard #/events, GET /events/watch, 2026-11-25): upcoming RBI Dec 4
     and FOMC Dec 9 show 0/100 confidence (no edge / avoid); Budget is the
-    only type with a positive score (3-6/100, 7 events). Next: FBIL
-    surprise measure (step 3), Bitcoin intraday (4), live agent (5).
+    only type with a positive score (3-6/100, 7 events).
+    **Step 3 done (2026-12-17):** RBI surprise from FBIL MIBOR-OIS
+    (data/events/fetch_fbil_ois.py, FBIL's public wasdm archive API with
+    ISO dates); 16 of 37 decisions were surprises; they move Nifty ~1.4x
+    an ordinary day, as-expected ones less; no follow-through edge. Shown
+    on the RBI cards. Calendar upkeep 2026-12-17: RBI Dec 4 +50 bp to
+    6.00% (priced in), Fed Dec 9 +25 bp to 4.00-4.25%; upcoming FOMC
+    Jan 27 2027, Budget Feb 1 2027 (expected, unconfirmed), RBI Feb 5
+    2027. Next: Bitcoin intraday (step 4; needs a BTC data host allowed),
+    live agent (5). Five Dependabot PRs (#59-#63) are open, CI green,
+    not reviewed.
     Superseded next step: the daily-data study (gaps, ranges,
     follow-through vs non-event days). Data plan: daily Nifty/Bank Nifty/
     VIX from NSE (bhavcopy; NSE also has an official MCP server, EOD 5 yrs

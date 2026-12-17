@@ -168,6 +168,55 @@ function Confidence({ stats }: { stats: EventIndexStats }) {
   );
 }
 
+// RBI only: decisions that surprised the market (FBIL MIBOR-OIS moved more
+// than on 95% of ordinary days) vs those that were priced in.
+function SurpriseSplit({ card, index }: { card: EventTypeCard; index: IndexId }) {
+  const s = card.surprise;
+  const g = s?.by_index[index];
+  if (!s || !g) return null;
+  const row = (label: string, v: (typeof g)["surprise"]) => (
+    <tr>
+      <th scope="row">{label}</th>
+      <td className="num">{v.n}</td>
+      <td className="num">±{pct(v.abs_ret_p50)}</td>
+      <td className="num">±{pct(v.abs_ret_p80)}</td>
+      <td className="num">×{v.ratio_ret.toFixed(2)}</td>
+      <td className="num">
+        {v.wins} W / {v.losses} L
+      </td>
+    </tr>
+  );
+  return (
+    <section className="ew-block ew-wide">
+      <h3>Surprise vs as expected</h3>
+      <p className="card-subtitle">
+        A decision counts as a surprise when FBIL’s overnight-swap (OIS) rates moved more than on 95% of ordinary days
+        (1-month above {s.thresholds_bp["1M"]} bp or 1-year above {s.thresholds_bp["1Y"]} bp). Surprises move Nifty more;
+        the follow-through trade still has no edge. OIS is published at 17:45, so a surprise is only certain after the
+        close.
+      </p>
+      <div className="table-scroll">
+        <table className="data-table compact">
+          <thead>
+            <tr>
+              <th scope="col">Decisions</th>
+              <th scope="col" className="num">Count</th>
+              <th scope="col" className="num">Median move</th>
+              <th scope="col" className="num">80% within</th>
+              <th scope="col" className="num">vs ordinary</th>
+              <th scope="col" className="num">Follow-through</th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.surprise && row("Surprise", g.surprise)}
+            {g.expected && row("As expected", g.expected)}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function TypePanel({ card, index }: { card: EventTypeCard; index: IndexId }) {
   const stats = card.by_index[index];
   if (!stats) return <p className="muted-note">No data for this index.</p>;
@@ -214,6 +263,7 @@ function TypePanel({ card, index }: { card: EventTypeCard; index: IndexId }) {
           <p className="muted-note">{card.nse_note}</p>
         </section>
       )}
+      <SurpriseSplit card={card} index={index} />
     </div>
   );
 }
@@ -225,7 +275,10 @@ function UpcomingCard({ ev, card, index, now }: { ev: UpcomingEvent; card: Event
         <h2>
           {ev.label} <span className="muted-cell">· {istTime(ev.release_ist)} IST</span>
         </h2>
-        <span className="chip">{countdown(ev.release_ist, now)}</span>
+        <span className="ew-chips">
+          {ev.expected_date && <span className="chip chip-warn">Date not yet confirmed</span>}
+          <span className="chip">{countdown(ev.release_ist, now)}</span>
+        </span>
       </div>
       <p className="card-subtitle">
         {ev.second_stage_ist ? <>Press conference {istTime(ev.second_stage_ist)} IST. </> : null}
@@ -264,7 +317,13 @@ export default function EventWatchPage() {
       const s = stats(t);
       if (!s) return [];
       const trades = new Map(s.record.each.map((x) => [x.event, x.return]));
-      return s.movement.each.map((m) => ({ ...m, type: data.cards[t].label, trade: trades.get(m.event) }));
+      const sur = data.cards[t].surprise?.by_event ?? {};
+      return s.movement.each.map((m) => ({
+        ...m,
+        type: data.cards[t].label,
+        trade: trades.get(m.event),
+        surprise: sur[m.event]?.direction,
+      }));
     }).sort((a, b) => b.date.localeCompare(a.date));
   }, [data, index]);
 
@@ -343,7 +402,12 @@ export default function EventWatchPage() {
               {history.map((h) => (
                 <tr key={`${h.event}-${index}`}>
                   <td>{formatDay(h.date)}</td>
-                  <td>{h.type}</td>
+                  <td>
+                    {h.type}
+                    {h.surprise && h.surprise !== "as expected" && (
+                      <span className="muted-cell"> · {h.surprise} surprise</span>
+                    )}
+                  </td>
                   <td className="num">{signed(h.ret)}</td>
                   <td className="num">{pct(h.range)}</td>
                   <td>

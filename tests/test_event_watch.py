@@ -69,23 +69,39 @@ def test_confidence_rules():
 
 
 def test_upcoming_and_sessions():
-    now = datetime.datetime(2026, 11, 25, 12, 0, tzinfo=IST)
+    now = datetime.datetime(2026, 12, 17, 12, 0, tzinfo=IST)
     b = ew.build(now)
     ids = [e["id"] for e in b["upcoming"]]
-    assert ids == ["rbi-2026-12-04", "fomc-2026-12-09"], ids
-    fomc = b["upcoming"][1]
-    # 2pm ET on Dec 9 (US winter) = 00:30 IST Dec 10 -> that morning's NSE session.
-    assert fomc["release_ist"] == "2026-12-10T00:30:00+05:30" and fomc["nse_session"] == "2026-12-10"
+    assert ids == ["fomc-2027-01-27", "budget-2027-02-01", "rbi-2027-02-05"], ids
+    fomc, budget = b["upcoming"][0], b["upcoming"][1]
+    # 2pm ET on Jan 27 (US winter) = 00:30 IST Jan 28 -> that morning's NSE session.
+    assert fomc["release_ist"] == "2027-01-28T00:30:00+05:30" and fomc["nse_session"] == "2027-01-28"
+    assert budget["expected_date"] is True, "an unconfirmed Budget date is flagged"
     assert ew.reaction_session(datetime.datetime(2026, 6, 17, 23, 30, tzinfo=IST)) == "2026-06-18"
     assert ew.reaction_session(datetime.datetime(2026, 12, 4, 10, 0, tzinfo=IST)) == "2026-12-04"
     assert ew.reaction_session(datetime.datetime(2026, 11, 27, 23, 30, tzinfo=IST)) == "2026-11-30"  # Fri -> Mon
-    later = ew.build(datetime.datetime(2026, 12, 20, tzinfo=IST))
+    later = ew.build(datetime.datetime(2027, 3, 1, tzinfo=IST))
     assert later["upcoming"] == [], "past events drop off"
-    print("PASS: upcoming RBI Dec 4 + FOMC Dec 9 (00:30 IST Dec 10); sessions mapped; past events drop off")
+    print("PASS: upcoming FOMC Jan 27 (00:30 IST Jan 28), Budget Feb 1 (expected), RBI Feb 5; past events drop off")
+
+
+def test_rbi_surprise_split():
+    rbi = ew.build(datetime.datetime(2026, 12, 17, tzinfo=IST))["cards"]["rbi_mpc"]
+    sur = rbi["surprise"]
+    assert sur and sur["thresholds_bp"]["1M"] > 0 and sur["thresholds_bp"]["1Y"] > 0
+    pause = sur["by_event"]["rbi-2023-04-06"]   # paused when a hike was expected
+    assert pause["surprise"] and pause["direction"] == "dovish" and pause["ois_1m_bp"] < 0, pause
+    assert sur["by_event"]["rbi-2026-12-04"]["direction"] == "as expected"  # the 50 bp hike was priced in
+    split = sur["by_index"]["NIFTY50"]
+    assert split["surprise"]["n"] + split["expected"]["n"] == len(sur["by_event"])
+    assert split["surprise"]["mean_abs_ret"] > split["expected"]["mean_abs_ret"]
+    for card in ("fomc", "union_budget"):
+        assert ew.build()["cards"][card]["surprise"] is None
+    print("PASS: RBI surprise split (Apr 2023 pause dovish surprise, Dec 2026 hike as expected; surprises move more)")
 
 
 def test_cards_reflect_the_study():
-    b = ew.build(datetime.datetime(2026, 11, 25, tzinfo=IST))
+    b = ew.build(datetime.datetime(2026, 12, 17, tzinfo=IST))
     cards = b["cards"]
     assert set(cards) == {"rbi_mpc", "fomc", "union_budget"}
     fomc = cards["fomc"]["by_index"]["NIFTY50"]
@@ -116,5 +132,6 @@ if __name__ == "__main__":
     test_confidence_rules()
     test_upcoming_and_sessions()
     test_cards_reflect_the_study()
+    test_rbi_surprise_split()
     test_endpoint()
     print("\nAll Event Watch tests passed.")

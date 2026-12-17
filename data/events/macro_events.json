@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "as_of": "2026-11-25",
+  "as_of": "2026-12-17",
   "description": "Scheduled macro events for the Event Breakout study (doc/event-breakout-strategy.md): RBI MPC decisions, US FOMC decisions, Union Budgets, 2021 onwards. Facts only; validated by tests/test_macro_events.py.",
   "conventions": {
     "release_ist": "When the decision becomes public, IST. RBI 10:00 (Governor's statement), FOMC 14:00 US Eastern (converted per date, DST-aware), Budget speech 11:00.",
@@ -1853,14 +1853,19 @@
       "type": "rbi_mpc",
       "date": "2026-12-04",
       "scheduled": true,
-      "status": "upcoming",
+      "status": "past",
       "release_ist": "2026-12-04T10:00:00+05:30",
       "second_stage_ist": "2026-12-04T12:00:00+05:30",
-      "decision": null,
+      "decision": {
+        "instrument": "repo_rate",
+        "change_bps": 50,
+        "new_rate": 6.0
+      },
       "surprise": null,
       "source": {
-        "url": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62422",
-        "quality": "official"
+        "url": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64117",
+        "quality": "official",
+        "title": "RBI Governor's Statement"
       }
     },
     {
@@ -1868,21 +1873,77 @@
       "type": "fomc",
       "date": "2026-12-09",
       "scheduled": true,
-      "status": "upcoming",
+      "status": "past",
       "release_et": "2026-12-09T14:00:00-05:00",
       "release_ist": "2026-12-10T00:30:00+05:30",
       "second_stage_ist": "2026-12-10T01:00:00+05:30",
+      "nse_open_at_release": false,
+      "decision": {
+        "instrument": "fed_funds_upper",
+        "change_bps": 25,
+        "new_rate": 4.25
+      },
+      "surprise": null,
+      "source": {
+        "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+        "quality": "official"
+      }
+    },
+    {
+      "id": "fomc-2027-01-27",
+      "type": "fomc",
+      "date": "2027-01-27",
+      "scheduled": true,
+      "status": "upcoming",
+      "release_et": "2027-01-27T14:00:00-05:00",
+      "release_ist": "2027-01-28T00:30:00+05:30",
+      "second_stage_ist": "2027-01-28T01:00:00+05:30",
       "nse_open_at_release": false,
       "decision": null,
       "surprise": null,
       "source": {
         "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
         "quality": "official"
+      },
+      "note": "Date from secondary calendars (federalreserve.gov not reachable from the checking session); the Fed revised its 2027 calendar on 2026-11-12."
+    },
+    {
+      "id": "budget-2027-02-01",
+      "type": "union_budget",
+      "date": "2027-02-01",
+      "scheduled": true,
+      "status": "upcoming",
+      "kind": "full",
+      "release_ist": "2027-02-01T11:00:00+05:30",
+      "second_stage_ist": null,
+      "special_session": false,
+      "decision": null,
+      "surprise": null,
+      "expected": true,
+      "source": {
+        "url": "https://openthemagazine.com/business/union-budget-2027-fm-sitharaman-begins-consultations-as-tax-relief-jobs-growth-take-centre-stage",
+        "quality": "press"
+      },
+      "note": "Expected date (customary 1 February); not officially confirmed as of 2026-12-17."
+    },
+    {
+      "id": "rbi-2027-02-05",
+      "type": "rbi_mpc",
+      "date": "2027-02-05",
+      "scheduled": true,
+      "status": "upcoming",
+      "release_ist": "2027-02-05T10:00:00+05:30",
+      "second_stage_ist": "2027-02-05T12:00:00+05:30",
+      "decision": null,
+      "surprise": null,
+      "source": {
+        "url": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62422",
+        "quality": "official"
       }
     }
   ],
   "verification": {
-    "rbi_mpc": "2026-11-25: every past RBI decision checked against RBI's own Governor's Statement (rbi.org.in Annualpolicy.aspx, FY2020-21..FY2026-27): date and resulting repo rate match for all 36. RBI's only other statement in the period, 2021-05-05, is a Governor's address with no rate decision.",
+    "rbi_mpc": "2026-11-25: every past RBI decision checked against RBI's own Governor's Statement (rbi.org.in Annualpolicy.aspx, FY2020-21..FY2026-27): date and resulting repo rate match for all 36. RBI's only other statement in the period, 2021-05-05, is a Governor's address with no rate decision. 2026-12-17: Dec 4, 2026 (+50 bp to 6.00%) checked against its Governor's Statement.",
     "fomc": "Dates and decisions cross-checked via search results against Fed press releases and minutes; federalreserve.gov itself was not reachable from the checking session."
   }
 }

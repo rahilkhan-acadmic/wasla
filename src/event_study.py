@@ -36,6 +36,8 @@ _ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 EVENTS_PATH = os.path.join(_ROOT, "data", "events", "macro_events.json")
 PRICES_PATH = os.path.join(_ROOT, "data", "events", "index_daily.csv")
 RESULTS_PATH = os.path.join(_ROOT, "data", "events", "event_study_results.json")
+OIS_PATH = os.path.join(_ROOT, "data", "events", "ois_daily.csv")
+SURPRISE_PCTL = 0.95  # an RBI day is a "surprise" if OIS moved more than on 95% of ordinary days
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 SESSION_CLOSE = datetime.time(15, 30)
@@ -280,6 +282,61 @@ def trade_outcomes(ev, base, rule):
 RULES = {"fomc": "gap_and_go", "rbi_mpc": "follow_through", "union_budget": "follow_through"}
 
 
+# ------------------------------------------------------- RBI surprise (OIS)
+#
+# How much of each RBI decision was unexpected, from FBIL's MIBOR-OIS rates
+# (data/events/fetch_fbil_ois.py): OIS is published at 17:45 IST, after the
+# 10:00 decision, so OIS(decision day) - OIS(previous publication day) is
+# the market's repricing. 1M OIS captures the rate decision itself, 1Y the
+# expected path (guidance). A decision is a surprise when either moved more
+# than on SURPRISE_PCTL of ordinary days (RBI days and the day either side
+# excluded); its direction is that of the larger move relative to its
+# threshold (rates up = hawkish).
+
+def load_ois(path: str = OIS_PATH) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = {}
+    if not os.path.exists(path):
+        return out
+    with open(path) as f:
+        for r in csv.DictReader(f):
+            out.setdefault(r["date"], {})[r["tenor"]] = float(r["rate"])
+    return out
+
+
+def rbi_surprises(events: list[dict], ois: dict[str, dict[str, float]], pctl: float = SURPRISE_PCTL) -> dict:
+    days = sorted(d for d, t in ois.items() if "1M" in t and "1Y" in t)
+    pos = {d: i for i, d in enumerate(days)}
+
+    def change_bp(d, tenor):
+        i = pos.get(d)
+        if not i:
+            return None
+        return round((ois[d][tenor] - ois[days[i - 1]][tenor]) * 100, 1)
+
+    rbi = [e for e in events if e["type"] == "rbi_mpc"]
+    near = set()
+    for e in rbi:
+        i = pos.get(e["date"])
+        if i is not None:
+            near |= {days[j] for j in range(max(0, i - 1), min(len(days), i + 2))}
+    thresholds = {}
+    for tenor in ("1M", "1Y"):
+        ordinary = [abs(c) for d in days[1:] if d not in near and (c := change_bp(d, tenor)) is not None]
+        thresholds[tenor] = percentile(ordinary, pctl) if ordinary else None
+    out = {}
+    for e in rbi:
+        c1, cy = change_bp(e["date"], "1M"), change_bp(e["date"], "1Y")
+        if c1 is None or cy is None or not thresholds["1M"] or not thresholds["1Y"]:
+            continue
+        s1, sy = abs(c1) / thresholds["1M"], abs(cy) / thresholds["1Y"]
+        surprise = s1 > 1 or sy > 1
+        lead = c1 if s1 >= sy else cy
+        out[e["id"]] = {"date": e["date"], "ois_1m_bp": c1, "ois_1y_bp": cy,
+                        "surprise": surprise,
+                        "direction": ("hawkish" if lead > 0 else "dovish") if surprise else "as expected"}
+    return {"percentile": pctl, "thresholds_bp": {k: r4(v) for k, v in thresholds.items()}, "by_event": out}
+
+
 def run(prices=None, events=None) -> dict:
     prices = prices if prices is not None else load_prices()
     events = events if events is not None else load_events()
@@ -304,6 +361,22 @@ def run(prices=None, events=None) -> dict:
         for etype, ev in sorted(d["events"].items()):
             results.setdefault("trades", {}).setdefault(index, {})[etype] = trade_outcomes(
                 ev, d["baseline"], RULES[etype])
+    ois = load_ois()
+    if ois:
+        sur = rbi_surprises(events, ois)
+        groups = {"surprise": {k for k, v in sur["by_event"].items() if v["surprise"]},
+                  "expected": {k for k, v in sur["by_event"].items() if not v["surprise"]}}
+        split = {}
+        for index in ("NIFTY50", "NIFTYBANK"):
+            d = days.get(index)
+            if not d or "rbi_mpc" not in d["events"]:
+                continue
+            for g, ids in groups.items():
+                ev = [m for m in d["events"]["rbi_mpc"] if m["event"] in ids]
+                if ev:
+                    split.setdefault(index, {})[g] = {"size": q1_size(ev, d["baseline"]),
+                                                      "trades": trade_outcomes(ev, d["baseline"], "follow_through")}
+        results["rbi_surprise"] = {**sur, "split": split}
     if "INDIAVIX" in days:
         d = days["INDIAVIX"]
         q["q5_vix"] = {etype: q5_vix(ev, d["baseline"]) for etype, ev in sorted(d["events"].items())}

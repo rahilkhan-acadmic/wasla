@@ -324,6 +324,15 @@ export interface EventTypeCard {
   rule: string;
   nse_note: string;
   by_index: Partial<Record<IndexId, EventIndexStats>>;
+  surprise: {
+    thresholds_bp: { "1M": number; "1Y": number };
+    percentile: number;
+    by_event: Record<string, { date: string; ois_1m_bp: number; ois_1y_bp: number; surprise: boolean; direction: string }>;
+    by_index: Partial<Record<IndexId, Record<"surprise" | "expected", {
+      n: number; abs_ret_p50: number; abs_ret_p80: number; mean_abs_ret: number;
+      ratio_ret: number; p_ret_bigger: number; wins: number; losses: number;
+    }>>>;
+  } | null;
   vix: {
     n: number;
     mean_vix_change_on_day: number;
@@ -341,6 +350,8 @@ export interface UpcomingEvent {
   second_stage_ist: string | null;
   nse_session: string;
   hours_away: number;
+  expected_date: boolean;
+  note: string | null;
   source: string;
 }
 

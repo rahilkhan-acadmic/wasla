@@ -1874,3 +1874,13 @@ form textarea {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.ew-wide {
+  grid-column: 1 / -1;
+}
+
+.ew-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
