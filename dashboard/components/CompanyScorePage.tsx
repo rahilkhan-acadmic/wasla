@@ -137,11 +137,19 @@ export default function CompanyScorePage({
     };
   }, []);
 
-  const applyFill = useCallback((c: CompanyFinancials) => {
-    setValues(toFormValues(c));
-    setFilled({ company: c, edited: false });
-    autoScorePending.current = true;
-  }, []);
+  const { reset: resetScore } = scorer;
+  const applyFill = useCallback(
+    (c: CompanyFinancials) => {
+      // A different company's result must never stay on screen: if this one
+      // can't be scored yet (a figure missing at the source), the result
+      // area says so instead of showing the previous company's score.
+      resetScore();
+      setValues(toFormValues(c));
+      setFilled({ company: c, edited: false });
+      autoScorePending.current = true;
+    },
+    [resetScore]
+  );
 
   // The loaded company's market, while the ticker box still names it: lets
   // the API find its structure (e.g. HAL is on both NSE and NYSE).
@@ -176,6 +184,7 @@ export default function CompanyScorePage({
 
   /** Load an option's latest figures into the form (then auto-score). */
   async function handleSelect(r: SearchResult, how: "picked" | "only-match" = "picked") {
+    scorer.reset(); // the previous company's result goes as soon as another is picked
     setTicker(r.symbol);
     setTypedQuery(null);
     setSearch({ kind: "idle" });
@@ -401,6 +410,16 @@ export default function CompanyScorePage({
           asOf={filled ? formatDate(filled.company.as_of) : null}
         />
         {result && <ResultCard result={result} stale={resultStale} />}
+        {!result && !scorer.loading && filled && !request && filled.company.missing.length > 0 && (
+          <section className="card result-card" aria-live="polite">
+            <h2>Result — {filled.company.symbol}</h2>
+            <p className="notice notice-info">
+              Not scored yet: {filled.company.name} has no{" "}
+              <strong>{filled.company.missing.map((m) => FIELD_LABELS[m] ?? m).join(", ")}</strong> in the source data.
+              Enter {filled.company.missing.length > 1 ? "them" : "it"} in the form, then press <strong>Score</strong>.
+            </p>
+          </section>
+        )}
       </div>
       <div className="split-market">
         <MarketStatusCard
