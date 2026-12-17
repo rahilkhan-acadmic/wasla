@@ -299,6 +299,11 @@ def normalise_record(raw: dict, meta: dict) -> dict:
         "missing": missing,
         "complete": not missing,
     }
+    detail = raw.get("detail")
+    if isinstance(detail, dict):
+        # Diagnostic only (nse_client.DETAIL_*): never scored, never required.
+        rec["detail"] = {k: (v if isinstance(v, str) or v is None else _clean_number(v))
+                         for k, v in detail.items()}
     if raw.get("currency_mismatch"):
         rec["note"] = (f"Statements are in {raw.get('currency')}, unlike the share price; "
                        "market value of equity left out so the score uses book value.")

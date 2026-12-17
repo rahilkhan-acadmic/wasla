@@ -44,6 +44,41 @@ INCOME_STMT_ALIASES = {
     "sales": ["Total Revenue", "Operating Revenue"],
 }
 
+# Extra rows kept for diagnosis, not scored (doc/score-data-quality.md,
+# Phase 2). Under Ind AS, Yahoo's "Retained Earnings" looks like only one
+# line of Other equity (Alok: -249.9B vs reserves -220.2B; Grasim and NTPC
+# implausibly low), and its EBIT can differ from profit before tax plus
+# finance cost. These rows let the snapshot show the size of both gaps
+# across the whole index before any formula changes.
+DETAIL_BALANCE_SHEET_ALIASES = {
+    "share_capital": ["Common Stock", "Capital Stock"],
+    "share_premium": ["Additional Paid In Capital"],
+    "stockholders_equity": ["Stockholders Equity", "Common Stock Equity"],
+    "minority_interest": ["Minority Interest"],
+    "total_equity": ["Total Equity Gross Minority Interest"],
+    "other_equity_adjustments": ["Other Equity Adjustments"],
+    "total_debt": ["Total Debt"],
+    "cash": ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"],
+}
+DETAIL_INCOME_STMT_ALIASES = {
+    "pretax_income": ["Pretax Income"],
+    "interest_expense": ["Interest Expense", "Interest Expense Non Operating"],
+    "ebitda": ["EBITDA", "Normalized EBITDA"],
+    "net_income": ["Net Income Common Stockholders", "Net Income"],
+}
+
+
+def _label_used(df, aliases: list[str], column) -> Optional[str]:
+    """Which alias row _value_at() would take its value from."""
+    if df is None or df.empty or column is None or column not in df.columns:
+        return None
+    for label in aliases:
+        if label in df.index:
+            v = df.at[label, column]
+            if v is not None and v == v:
+                return label
+    return None
+
 
 def _first_available(df, aliases: list[str]) -> Optional[float]:
     """Return the most recent (first column) value for the first matching
@@ -178,6 +213,12 @@ def fetch_financials_with_period(ticker: str, polite_delay: float = 0.5, with_na
         out[field] = _value_at(balance_sheet, aliases, bs_col)
     for field, aliases in INCOME_STMT_ALIASES.items():
         out[field] = _value_at(income_stmt, aliases, inc_col)
+
+    detail = {f: _value_at(balance_sheet, a, bs_col) for f, a in DETAIL_BALANCE_SHEET_ALIASES.items()}
+    detail.update({f: _value_at(income_stmt, a, inc_col) for f, a in DETAIL_INCOME_STMT_ALIASES.items()})
+    detail["ebit_row"] = _label_used(income_stmt, INCOME_STMT_ALIASES["ebit"], inc_col)
+    detail["sales_row"] = _label_used(income_stmt, INCOME_STMT_ALIASES["sales"], inc_col)
+    out["detail"] = detail
 
     out["market_value_equity"], out["currency"], out["currency_mismatch"] = _market_cap_and_currency(t)
 
