@@ -1,7 +1,88 @@
-# Progress status -- saved 2026-10-17, updated 2026-11-15
+# Progress status -- saved 2026-10-17, updated 2026-12-17
 
 Scratch file for session handoff. Read this first when picking the
 session back up.
+
+## 2026-12-17: all-zero scores fixed; insolvency tickers (#64, deployed)
+
+**Symptom:** the market status donut and Market Overview showed 0
+companies in every Altman zone and risk band.
+
+**Cause:** around 2026-12-08 Yahoo stopped returning the `Total Revenue`
+row ([yfinance #3095](https://github.com/ranaroussi/yfinance/issues/3095)).
+`sales` was read only from that row, so every company came back incomplete
+and nothing was scored. Affected: the Dec 13 NSE and S&P 500 snapshots and
+the Dec 17 06:32 manual NSE refresh. Full RCA in `doc/score-data-quality.md`.
+
+**Fix (#64, merged 06:49 UTC, deploy run green 06:54):** `sales` falls back
+to `Operating Revenue`. All four Lambdas run image `1cb61de`; `/health` 200.
+
+**Refreshed after deploy (06:56 UTC), verified in S3:**
+
+| Index | Complete now | Dec 6 (before break) | Dec 13 |
+|---|---|---|---|
+| NSE LargeMidcap 250 | **203 / 250** (2 min) | 203 | 0 |
+| S&P 500 | **445 / 503** (5 min, 4 parts chained) | 446 | 0 |
+
+- No company is missing `sales` any more.
+- NSE: for all 249 companies with the same fiscal year as Dec 6, sales
+  is identical to the old Total Revenue, so NSE scores are like for like.
+- US: 421 of 501 identical; **61 differ by more than 1%**. Operating Revenue
+  leaves out non-operating revenue (likely banks, insurers and utilities),
+  so their Z-scores shift slightly.
+- This also verifies the manual refresh (#50) live: the NSE button worked
+  at 06:32, and the US 4-part chain ran end to end.
+
+**Training was hit too, and recovers at the next retrain:** the Dec 15
+training dataset has **32 records, all US, no India rows** (it was 51:
+US 17/15, India 15/4). The Dec 8 and Dec 15 candidates trained without
+India and were not promoted, so the live model is still v1796148851 (Dec 1).
+The next scheduled retrain (Tue 2026-12-22 18:10 UTC) should be back to
+about 51 records. **Check that.**
+
+**Flagged, not fixed (training data, CLAUDE.md rule):** 6 of the 32 US
+training rows pair a recent balance sheet with sales 2 to 10 years older.
+The likely cause is an EDGAR revenue-tag change (`Revenues` ->
+`RevenueFromContractWithCustomer...`) in `data/sources/us_edgar_labels.py`.
+
+**Insolvency Watch (same PR):**
+- Every case shows its NSE symbol, e.g. "Jyoti Structures Ltd
+  (JYOTISTRUC)" or "Ruchi Soya Industries Ltd (RUCHISOYA, now PATANJALI)".
+- A new "NSE" line gives the listing status. Symbols were checked against
+  NSE's 2017/2019 price files and current NSE prices.
+- The four still trading link to Company Score: JYOTISTRUC, ALOKINDS,
+  RCOM, PATANJALI.
+- A Company Score deep link to a non-index NSE symbol now fetches live
+  instead of failing with a 404.
+- For RCOM and ALOKINDS, Company Score warns that the model trained on
+  that company, so its model score is not a prediction.
+
+**Grasim / conglomerates:** the strategy is in `doc/score-data-quality.md`.
+- On Dec 6, 28 of 201 companies were in Altman's distress zone, and only
+  Vodafone Idea looks genuinely distressed.
+- The rest are structural:
+  - groups with a lending arm: Grasim, Godrej Industries, Ashok Leyland;
+  - utilities;
+  - real estate;
+  - lenders.
+- Z'' fixes 10 of the 22 non-lenders, but not Grasim.
+- Phased plan:
+  1. structure tag and grey-out;
+  2. fix the Ind AS retained-earnings mapping and use standalone XBRL;
+  3. a second opinion: interest cover, listed-holdings cover, rating
+     disagreement, market stress;
+  4. teach the model.
+- **Not started; pick a phase.**
+
+**Next:**
+1. Check the Dec 22 retrain: India rows back, plus the candidate's AUC.
+2. Recommended small follow-up: fail a snapshot loudly when
+   `complete_count` drops by more than half week on week, instead of
+   publishing an empty `latest.json`.
+3. Choose a Grasim strategy phase (phase 1 is small).
+4. Event Watch step 4 (Bitcoin intraday) still needs a BTC data host
+   allowed; step 5 (RAG agent) after it.
+5. Dependabot PRs #59-#63 are still unreviewed.
 
 ## 2026-11-25: retrain could never promote -- fixed (#52, deployed)
 
