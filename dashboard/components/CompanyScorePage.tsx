@@ -12,7 +12,7 @@ import {
   lookupTicker,
   searchCompanies,
 } from "../lib/api";
-import { FormValues, OPTIONAL_FIELDS, REQUIRED_FIELDS } from "../lib/financials";
+import { FormValues, OPTIONAL_FIELDS, REQUIRED_FIELDS, parseValue } from "../lib/financials";
 import ScoreForm from "./ScoreForm";
 import TickerCombobox from "./TickerCombobox";
 import FinancialsChart from "./FinancialsChart";
@@ -150,7 +150,16 @@ export default function CompanyScorePage({
     filled && (typedNow === filled.company.symbol || typedNow === filled.company.yahoo_ticker)
       ? marketOf(filled.company)
       : null;
-  const request = buildRequest(ticker, values, headlines, loadedMarket);
+  // An Indian filer's reserves replace Yahoo's retained-earnings line in the
+  // Altman zone, but only while the retained-earnings figure is the loaded
+  // one: a value the user typed in is scored as typed.
+  const loadedReserves = filled?.company.altman_retained_earnings ?? null;
+  const altmanRetainedEarnings =
+    loadedMarket && loadedReserves !== null &&
+    parseValue(values.retained_earnings) === filled?.company.financials.retained_earnings
+      ? loadedReserves
+      : null;
+  const request = buildRequest(ticker, values, headlines, loadedMarket, altmanRetainedEarnings);
   const unchanged = !!request && !!result && requestSignature(request) === scorer.scoredSignature;
   // A result is on screen but the inputs have moved on since it was scored.
   const resultStale = !!result && scorer.scoredSignature !== null && !unchanged;

@@ -26,16 +26,21 @@ function shownZ(c: OverviewCompany): number {
 function AltmanCell({ c }: { c: OverviewCompany }) {
   const s = c.structure;
   const zone = ZONE_BY_KEY[c.effective_zone ?? (c.z_score_zone as OverviewCompany["effective_zone"])];
-  const title =
-    s && s.kind !== "standard"
-      ? `${s.label}. ${s.reason} Classic Z ${c.z_score.toFixed(2)} (${c.z_score_zone}), Z″ ${c.z_double_prime.toFixed(2)} (${c.z_double_prime_zone}).`
-      : undefined;
+  const parts: string[] = [];
+  if (s && s.kind !== "standard") {
+    parts.push(`${s.label}. ${s.reason} Classic Z ${c.z_score.toFixed(2)} (${c.z_score_zone}), Z″ ${c.z_double_prime.toFixed(2)} (${c.z_double_prime_zone}).`);
+  }
+  if (c.reserves_adjusted) {
+    parts.push("Uses total reserves, not Yahoo's smaller retained-earnings line.");
+  }
+  const title = parts.length ? parts.join(" ") : undefined;
   return (
     <span title={title}>
       {s?.basis === "zpp" && <span className="muted-cell">Z″ </span>}
       {shownZ(c).toFixed(2)}{" "}
       <span className="muted-cell">
         {zone.key === "not_comparable" ? "not comparable" : zone.key}
+        {c.reserves_adjusted && <span aria-hidden="true"> †</span>}
       </span>
       {title && <span className="sr-only"> ({title})</span>}
     </span>
@@ -336,6 +341,13 @@ export default function MarketOverviewPage({ universe = "nse" }: { universe?: Un
             </tbody>
           </table>
         </div>
+        {data.companies.some((c) => c.reserves_adjusted) && (
+          <p className="muted-note">
+            † Altman uses the company&rsquo;s total reserves: Yahoo&rsquo;s &ldquo;retained earnings&rdquo; for Indian
+            filers is a smaller line within them. The risk band still uses Yahoo&rsquo;s figure, as the model was trained
+            on it.
+          </p>
+        )}
       </CollapsibleCard>
 
       {data.unscored.length > 0 && (

@@ -25,6 +25,20 @@ export interface PredictRequest {
   headlines: string[];
   // Market of the company, so the API can find its structure (see Structure).
   universe?: "nse" | "us";
+  // Indian filers: reserves for the Altman zone only (from
+  // CompanyFinancials.altman_retained_earnings); the model keeps
+  // financials.retained_earnings. See src/altman_inputs.py.
+  altman_retained_earnings?: number;
+}
+
+/** Set when the Altman values use the company's reserves instead of Yahoo's
+ * retained-earnings line. */
+export interface AltmanInputs {
+  retained_earnings_used: number;
+  retained_earnings_reported: number;
+  z_score_reported: number;
+  z_double_prime_reported: number;
+  material: boolean;
 }
 
 /** How a company is built, and so which Altman zone is fair to show
@@ -51,6 +65,7 @@ export interface PredictResponse {
   cash_burning: boolean;
   effective_zone: EffectiveZone;
   structure: Structure | null;
+  altman_inputs?: AltmanInputs | null;
 }
 
 export interface ModelInfoResponse {
@@ -149,6 +164,7 @@ export interface CompanyFinancials {
   missing: string[];
   complete: boolean;
   note?: string | null;
+  altman_retained_earnings?: number | null;
 }
 
 export interface LookupResponse {
@@ -188,6 +204,7 @@ export interface OverviewCompany {
   loss_making: boolean;
   effective_zone: EffectiveZone;
   structure: Structure | null;
+  reserves_adjusted?: boolean; // Altman uses reserves, not Yahoo's retained earnings
 }
 
 export interface UnscoredCompany {
