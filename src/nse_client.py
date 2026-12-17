@@ -35,7 +35,13 @@ BALANCE_SHEET_ALIASES = {
 }
 INCOME_STMT_ALIASES = {
     "ebit": ["EBIT", "Operating Income"],
-    "sales": ["Total Revenue"],
+    # Yahoo stopped returning the TotalRevenue row around 2026-12-08
+    # (yfinance issue #3095) while OperatingRevenue is still published; the
+    # 2026-12-13 snapshots came back with sales missing for every company
+    # (all 250 NSE ones), so nothing could be scored. Prefer Total
+    # Revenue when it exists, else Operating Revenue (the same figure for
+    # most companies).
+    "sales": ["Total Revenue", "Operating Revenue"],
 }
 
 

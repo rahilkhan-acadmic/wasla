@@ -19,6 +19,7 @@ import FinancialsChart from "./FinancialsChart";
 import ResultCard from "./ResultCard";
 import MarketStatusCard from "./MarketStatusCard";
 import { buildRequest, requestSignature, useScorer } from "../lib/useScorer";
+import { trainedInsolvencyCase } from "../lib/insolvency";
 
 const SEARCH_DEBOUNCE_MS = 400;
 // Backend search starts at 3 characters (ticker matching; name matching
@@ -205,6 +206,9 @@ export default function CompanyScorePage({
     const sym = initialSymbol?.trim().toUpperCase();
     const key = sym ? `${initialUniverse}:${sym}` : null;
     if (!sym || openedSymbol.current === key) return;
+    // An NSE symbol needs the index list to tell whether it has a snapshot
+    // row; wait for it (or its failure) rather than guess and get a 404.
+    if (initialUniverse !== "us" && !list && !listError) return;
     openedSymbol.current = key;
     if (initialUniverse === "us") {
       void handleSelect({ symbol: sym, yahoo_ticker: sym, name: sym, exchange: "NYSE/Nasdaq", industry: null,
@@ -212,12 +216,14 @@ export default function CompanyScorePage({
       return;
     }
     const known = list?.companies.find((c) => c.symbol === sym);
+    // Not in the index (e.g. an Insolvency Watch link such as JYOTISTRUC):
+    // fetch its figures live from Yahoo instead of the weekly snapshot.
     void handleSelect(
       known ? asResult(known) : { symbol: sym, yahoo_ticker: `${sym}.NS`, name: sym, exchange: "NSE",
-        industry: null, in_index: true, has_financials: true, universe: "nse", index_label: "LargeMidcap 250" }
+        industry: null, in_index: false, has_financials: true, universe: "nse", index_label: null }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialSymbol, initialUniverse]);
+  }, [initialSymbol, initialUniverse, list, listError]);
 
   // Debounced backend search: ticker from 3 characters, name from 5.
   // Exactly one result is loaded straight into the form.
@@ -286,6 +292,8 @@ export default function CompanyScorePage({
   const typed = ticker.trim().toUpperCase();
   const stale = !!filled && typed !== filled.company.symbol && typed !== filled.company.yahoo_ticker;
 
+  const trainedCase =
+    filled && filled.company.yahoo_ticker.endsWith(".NS") ? trainedInsolvencyCase(filled.company.symbol) : null;
   const sourceNote = filled && (
     <div className="source-note">
       {stale && (
@@ -304,6 +312,13 @@ export default function CompanyScorePage({
         {filled.edited && <> · edited by you</>}
       </p>
       {filled.company.note && <p className="source-missing">{filled.company.note}</p>}
+      {trainedCase && (
+        <p className="source-missing">
+          {trainedCase} is in the model’s training labels as a distressed company, and its training row is these
+          same current Yahoo figures. The model score below is therefore not an independent prediction; the Altman
+          Z-score is unaffected.
+        </p>
+      )}
       {filled.company.missing.length > 0 && (
         <p className="source-missing">
           Not available from the source, please enter:{" "}
