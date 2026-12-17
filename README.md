@@ -8,6 +8,10 @@ This is a **research/screening tool prototype**, not a trading system and not
 investment advice. Read the "Important limitations" section before using it
 on real decisions.
 
+**Live dashboard:** <https://d3777jqr8y94ft.cloudfront.net>. Sign-in is
+required: there is no self-signup, and every account uses password plus
+TOTP MFA (see `CLAUDE.md`, "MFA-gated access").
+
 ## Why this architecture
 
 A pure LLM is the wrong core engine for numeric financial forecasting —
@@ -360,6 +364,10 @@ diagrams from the conversation for the visual version):
 | Monitoring & retrain trigger | CloudWatch alarms → EventBridge → Step Functions |
 
 ### Dashboard
+
+Live at <https://d3777jqr8y94ft.cloudfront.net> (CloudFront distribution
+`E3SU1RNVVEI0GH`, output `DistributionDomainName` of the
+`distress-model-dashboard` stack).
 
 `dashboard/` is a React (Next.js) app, statically exported (`output: "export"`,
 no server/SSR) and hosted on S3 + CloudFront per `aws/dashboard-stack.json`
