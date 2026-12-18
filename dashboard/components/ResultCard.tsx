@@ -1,4 +1,4 @@
-import { AltmanInputs, PredictResponse, Structure } from "../lib/api";
+import { AltmanInputs, PredictResponse, StandaloneScores, Structure } from "../lib/api";
 import { formatCompact } from "../lib/financials";
 import { ZONE_BY_KEY } from "../lib/zones";
 import ZScoreGauge from "./ZScoreGauge";
@@ -15,9 +15,16 @@ function StructureNote({ structure, zone }: { structure: Structure; zone: Predic
           <span className="zone-icon" aria-hidden="true">
             {z.icon}
           </span>
-          {structure.basis === "zpp" ? `${z.label} (from Z″)` : z.label}
+          {structure.basis === "zpp"
+            ? `${z.label} (from Z″)`
+            : structure.basis === "standalone"
+              ? `${z.label} (parent company alone)`
+              : z.label}
         </span>
       </p>
+      {structure.basis === "standalone" && structure.standalone && (
+        <StandaloneLine s={structure.standalone} />
+      )}
       <p className="muted-note">
         {structure.reason}
         {structure.basis === null && " Use the model score and other checks (debt cover, credit rating) instead."}
@@ -56,6 +63,34 @@ function ReservesNote({ inputs }: { inputs: AltmanInputs }) {
   );
 }
 
+/** The parent's own figures behind a group's zone, with a link to the filing. */
+function StandaloneLine({ s }: { s: StandaloneScores }) {
+  const money = (n: number) => formatCompact(n, s.currency ?? "INR");
+  const year = s.period_end
+    ? new Date(`${s.period_end}T00:00:00Z`).toLocaleDateString("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      })
+    : null;
+  return (
+    <p className="standalone-line">
+      Parent company alone{year && <>, year to {year}</>}: <strong>Z {s.z_score.toFixed(2)}</strong> (Z″{" "}
+      {s.z_double_prime.toFixed(2)}) on total assets {money(s.total_assets)} and liabilities{" "}
+      {money(s.total_liabilities)}
+      {s.source_url && (
+        <>
+          {" "}
+          (
+          <a href={s.source_url} target="_blank" rel="noreferrer">
+            NSE results filing
+          </a>
+          )
+        </>
+      )}
+      . The gauges below are the consolidated group, for reference.
+    </p>
+  );
+}
+
 // Same 0.33 / 0.66 cut-offs as before, named the way the Market Overview
 // pie will name them (Low / Moderate / High risk).
 function probabilityBand(p: number): { key: "low" | "medium" | "high"; label: string; icon: string } {
@@ -90,18 +125,28 @@ export default function ResultCard({ result, stale = false }: { result: PredictR
 
       {structure && <StructureNote structure={structure} zone={result.effective_zone} />}
 
-      <div className={`gauges ${structure?.basis === null ? "gauges-muted" : ""}`}>
+      <div
+        className={`gauges ${structure?.basis === null || structure?.basis === "standalone" ? "gauges-muted" : ""}`}
+      >
         <ZScoreGauge
           variant="z"
           score={result.z_score}
           zone={result.z_score_zone}
-          role={structure?.basis === null ? "none" : "secondary"}
+          role={structure?.basis === "standalone" ? "reference" : structure?.basis === null ? "none" : "secondary"}
         />
         <ZScoreGauge
           variant="z2"
           score={result.z_double_prime}
           zone={result.z_double_prime_zone}
-          role={structure?.basis === "zpp" ? "lead" : structure ? "none" : "secondary"}
+          role={
+            structure?.basis === "zpp"
+              ? "lead"
+              : structure?.basis === "standalone"
+                ? "reference"
+                : structure
+                  ? "none"
+                  : "secondary"
+          }
         />
       </div>
 

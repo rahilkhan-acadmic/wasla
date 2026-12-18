@@ -331,6 +331,7 @@ def build_snapshot(
     workers: int = 6,
     universe: str = DEFAULT_UNIVERSE,
     deadline: Optional[float] = None,
+    filing_fetcher: Optional[Callable[[str], str]] = None,
 ) -> dict:
     """Fetch every constituent's financials (in parallel) and assemble the
     snapshot document. A failing company is recorded with its error rather
@@ -367,6 +368,14 @@ def build_snapshot(
         companies = list(pool.map(one, constituents))
 
     companies.sort(key=lambda r: r["symbol"])
+    if filing_fetcher is not None:
+        # Curated groups' standalone figures from their NSE filings
+        # (nse_filings.py). A failure is recorded on the record, never raised.
+        import nse_filings
+        try:
+            nse_filings.attach_standalone(companies, u.id, filing_fetcher)
+        except Exception as e:
+            logger.warning("Standalone filings not attached: %s", e)
     return {
         "index": u.index,
         "universe": u.id,
@@ -914,7 +923,8 @@ def _run_snapshot(u: "Universe", shard: int, shards: int, context) -> dict:
     constituents, source = fetch_constituents(universe=u.id)
     mine = shard_constituents(constituents, shard, shards) if shards > 1 else constituents
     workers = int(os.environ.get("SNAPSHOT_WORKERS", "6"))
-    snapshot = build_snapshot(mine, source, workers=workers, universe=u.id, deadline=deadline)
+    snapshot = build_snapshot(mine, source, workers=workers, universe=u.id, deadline=deadline,
+                              filing_fetcher=_http_get_text)
 
     if shards == 1:
         keys = save_snapshot(snapshot, u.id)

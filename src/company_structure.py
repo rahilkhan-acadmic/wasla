@@ -7,8 +7,11 @@ the 28 companies in the distress zone on the 2026-12-06 NSE snapshot, only
 Vodafone Idea looked genuinely distressed):
 
   financial_group  consolidates a lending subsidiary (Grasim -> Aditya Birla
-                   Capital). Its loan book and borrowings swamp the ratios;
-                   no Altman zone is comparable, so the zone is
+                   Capital). Its loan book and borrowings swamp the
+                   consolidated ratios, so the zone shown is the parent
+                   company's own (standalone) classic Z zone, from its NSE
+                   results filing (nse_filings.py), basis "standalone".
+                   Without a curated standalone filing the zone is
                    "not_comparable". Curated, sourced list only.
   utility          huge fixed assets, low sales/total assets by design;
   real_estate      inventory and rental assets, same effect.
@@ -55,22 +58,44 @@ def normalise(symbol: str, universe: Optional[str]) -> tuple[str, Optional[str]]
     return s, universe
 
 
-def classify(symbol: str, universe: Optional[str], industry: Optional[str]) -> dict:
-    """{kind, label, reason, basis, sources}. basis is "z", "zpp" or None
-    (no comparable zone)."""
+def group_for(symbol: str, universe: Optional[str]) -> Optional[dict]:
+    """The curated financial-group entry for a symbol, or None. A bare ticker
+    with no market only matches an unambiguous curated symbol."""
+    sym, uni = normalise(symbol, universe)
+    groups = _load()["groups"]
+    if uni:
+        return groups.get((uni, sym))
+    hits = [g for (u, s), g in groups.items() if s == sym]
+    return hits[0] if len(hits) == 1 else None
+
+
+def classify(symbol: str, universe: Optional[str], industry: Optional[str],
+             standalone: Optional[dict] = None) -> dict:
+    """{kind, label, reason, basis, sources[, standalone]}. basis is "z",
+    "zpp", "standalone" or None (no comparable zone). `standalone` is the
+    parent's own Altman scores (app._standalone_scores), used only for a
+    curated financial group."""
     sym, uni = normalise(symbol, universe)
     data = _load()
-    group = data["groups"].get((uni, sym)) if uni else None
-    if group is None and uni is None:
-        # Bare ticker with no market: only trust an unambiguous curated match.
-        hits = [g for (u, s), g in data["groups"].items() if s == sym]
-        group = hits[0] if len(hits) == 1 else None
+    group = group_for(symbol, universe)
     if group:
+        lead = f"Consolidates the lender {group['lender']}: {group['stake_note']}."
+        if standalone:
+            return {
+                "kind": "financial_group",
+                "label": LABELS["financial_group"],
+                "reason": (f"{lead} Its loans and borrowings swamp the consolidated ratios, so the zone shown "
+                           "is the parent company's own, from its standalone results. Standalone figures leave "
+                           "out guarantees the parent has given its subsidiaries."),
+                "basis": "standalone",
+                "sources": group["sources"],
+                "standalone": standalone,
+            }
         return {
             "kind": "financial_group",
             "label": LABELS["financial_group"],
-            "reason": (f"Consolidates the lender {group['lender']}: {group['stake_note']}. Its loans and "
-                       "borrowings swamp the industrial ratios, so no Altman zone is comparable."),
+            "reason": (f"{lead} Its loans and borrowings swamp the industrial ratios, so no Altman zone is "
+                       "comparable."),
             "basis": None,
             "sources": group["sources"],
         }
@@ -98,4 +123,6 @@ def effective_zone(structure: dict, z_zone: str, zpp_zone: str) -> str:
         return z_zone
     if structure["basis"] == "zpp":
         return zpp_zone
+    if structure["basis"] == "standalone":
+        return structure["standalone"]["z_score_zone"]
     return "not_comparable"

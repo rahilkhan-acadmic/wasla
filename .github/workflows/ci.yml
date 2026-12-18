@@ -85,6 +85,9 @@ jobs:
       - name: Run Altman input tests (reserves for Indian filers)
         run: python tests/test_altman_inputs.py
 
+      - name: Run NSE filing tests (standalone zone for groups)
+        run: python tests/test_nse_filings.py
+
       - name: Validate all CloudFormation templates
         run: |
           cfn-lint aws/infrastructure.json aws/ecr-stack.json aws/lambda-stack.json \

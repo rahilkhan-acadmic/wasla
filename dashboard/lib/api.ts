@@ -48,8 +48,24 @@ export interface Structure {
   kind: StructureKind;
   label: string;
   reason: string;
-  basis: "z" | "zpp" | null; // null: no comparable Altman zone
+  // standalone: a lender group scored on its parent company's own figures;
+  // null: no comparable Altman zone
+  basis: "z" | "zpp" | "standalone" | null;
   sources: { label: string; url: string }[];
+  standalone?: StandaloneScores | null;
+}
+
+/** A group parent's own Altman scores, from its NSE results filing. */
+export interface StandaloneScores {
+  period_end: string | null;
+  source_url: string | null;
+  currency: string | null;
+  z_score: number;
+  z_score_zone: string;
+  z_double_prime: number;
+  z_double_prime_zone: string;
+  total_assets: number;
+  total_liabilities: number;
 }
 /** safe | grey | distress | not_comparable */
 export type EffectiveZone = "safe" | "grey" | "distress" | "not_comparable";

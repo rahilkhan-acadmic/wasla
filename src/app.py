@@ -105,14 +105,29 @@ class SourceOut(BaseModel):
     url: str
 
 
+class StandaloneOut(BaseModel):
+    """A financial group's parent company scored on its own (standalone)
+    figures, from its NSE results filing (src/nse_filings.py)."""
+    period_end: Optional[str] = None
+    source_url: Optional[str] = None
+    currency: Optional[str] = None
+    z_score: float
+    z_score_zone: str
+    z_double_prime: float
+    z_double_prime_zone: str
+    total_assets: float
+    total_liabilities: float
+
+
 class StructureOut(BaseModel):
     """How the company is built, and so which Altman zone is fair to show
     (src/company_structure.py)."""
     kind: str  # standard | financial_group | utility | real_estate
     label: str
     reason: str = ""
-    basis: Optional[str] = None  # "z", "zpp", or None (no comparable zone)
+    basis: Optional[str] = None  # "z", "zpp", "standalone", or None (no comparable zone)
     sources: list[SourceOut] = Field(default_factory=list)
+    standalone: Optional[StandaloneOut] = None
 
 
 class AltmanInputsOut(BaseModel):
@@ -147,9 +162,9 @@ class ModelInfoResponse(BaseModel):
     s3_key: Optional[str] = None
 
 
-def _snapshot_industry(symbol: str, universe: Optional[str]) -> tuple[Optional[str], Optional[str]]:
-    """(industry, universe) of an index company, from the weekly snapshots.
-    A bare ticker found in both indexes (HAL) is ambiguous: no industry."""
+def _snapshot_record(symbol: str, universe: Optional[str]) -> tuple[Optional[dict], Optional[str]]:
+    """(snapshot record, universe) of an index company, from the weekly
+    snapshots. A bare ticker found in both indexes (HAL) is ambiguous: no record."""
     sym, uni = company_structure.normalise(symbol, universe)
     hits = []
     for uid in ([uni] if uni in market_data.UNIVERSES else list(market_data.UNIVERSES)):
@@ -159,12 +174,33 @@ def _snapshot_industry(symbol: str, universe: Optional[str]) -> tuple[Optional[s
             snap = None
         c = market_data.find_company(snap, sym)
         if c:
-            hits.append((c.get("industry"), uid))
+            hits.append((c, uid))
     return hits[0] if len(hits) == 1 else (None, uni)
 
 
-def _with_structure(scores: dict, symbol: str, universe: Optional[str], industry: Optional[str]) -> dict:
-    s = company_structure.classify(symbol, universe, industry)
+def _standalone_scores(block: Optional[dict]) -> Optional[dict]:
+    """Altman scores of a group parent's own figures (the snapshot record's
+    `standalone` block, see nse_filings.py), or None when it has none."""
+    if not block or not block.get("financials"):
+        return None
+    try:
+        feats = build_feature_row(financials_from_dict(block["financials"]), [])
+    except Exception:
+        return None
+    return {
+        "period_end": block.get("period_end"), "source_url": block.get("source_url"),
+        "currency": block.get("currency"),
+        "z_score": round(feats["z_score"], 3), "z_score_zone": classify_zone(feats["z_score"], "z"),
+        "z_double_prime": round(feats["z_double_prime"], 3),
+        "z_double_prime_zone": classify_zone(feats["z_double_prime"], "zpp"),
+        "total_assets": block["financials"]["total_assets"],
+        "total_liabilities": block["financials"]["total_liabilities"],
+    }
+
+
+def _with_structure(scores: dict, symbol: str, universe: Optional[str], industry: Optional[str],
+                    standalone: Optional[dict] = None) -> dict:
+    s = company_structure.classify(symbol, universe, industry, _standalone_scores(standalone))
     return {**scores, "structure": s,
             "effective_zone": company_structure.effective_zone(s, scores["z_score_zone"],
                                                                scores["z_double_prime_zone"])}
@@ -175,9 +211,13 @@ def _run_prediction(ticker: str, fin_dict: dict, headlines: list[str],
                     lookup: bool = True, altman_re: Optional[float] = None) -> PredictResponse:
     model = get_model()
     scores = altman_inputs.apply(scoring.score_one(model, fin_dict, headlines), fin_dict, altman_re)
-    if lookup and not industry:
-        industry, universe = _snapshot_industry(ticker, universe)
-    return PredictResponse(ticker=ticker, **_with_structure(scores, ticker, universe, industry))
+    standalone = None
+    if lookup:
+        rec, universe = _snapshot_record(ticker, universe)
+        if rec:
+            industry = industry or rec.get("industry")
+            standalone = rec.get("standalone")
+    return PredictResponse(ticker=ticker, **_with_structure(scores, ticker, universe, industry, standalone))
 
 
 @app.get("/health")
@@ -515,7 +555,7 @@ def _build_overview(snap: dict, model, model_version: Optional[str],
         out.bands[band] += 1
         s = altman_inputs.apply(s, c["financials"],
                                 altman_inputs.reserves_from_detail(c.get("detail"), c.get("yahoo_ticker")))
-        adj = _with_structure(s, c["symbol"], u.id, c.get("industry"))
+        adj = _with_structure(s, c["symbol"], u.id, c.get("industry"), c.get("standalone"))
         out.zones[adj["effective_zone"]] += 1
         kind = adj["structure"]["kind"]
         out.structures[kind] = out.structures.get(kind, 0) + 1

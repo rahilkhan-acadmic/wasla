@@ -1938,3 +1938,8 @@ form textarea {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+.standalone-line {
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}

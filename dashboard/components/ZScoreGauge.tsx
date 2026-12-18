@@ -27,7 +27,9 @@ function pct(v: number) {
 
 // "lead": the zone counted for this company; "secondary": shown for
 // reference; "none": not meaningful for this company's structure.
-type Role = "lead" | "secondary" | "none";
+// reference: shown for context only (a group's consolidated figures when its
+// parent company is scored on its own).
+type Role = "lead" | "secondary" | "none" | "reference";
 
 export default function ZScoreGauge({
   variant,
@@ -87,6 +89,7 @@ export default function ZScoreGauge({
       </div>
       {role === "lead" && <div className="gauge-tag">Used for this company</div>}
       {role === "none" && <div className="gauge-tag">Not comparable for this company</div>}
+      {role === "reference" && <div className="gauge-tag">Consolidated group, for reference</div>}
     </div>
   );
 }

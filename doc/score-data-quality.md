@@ -232,10 +232,37 @@ pages, Rs lakh) compared with the snapshot's Yahoo values (Rs crore below):
   −0.67), as it should. EMBASSY (a REIT: unit capital and distributions
   make its reserves negative) falls from 0.28 to −0.17 and needs its own
   treatment, not this one.
+- **Built: standalone zone for groups (2026-12-17).** NSE's results API
+  is bot-protected (Akamai) from both this sandbox and BSE's equivalent, so
+  filing IDs are curated by hand in `data/company_structure.json`
+  (`filings`), found by web search after each year's results.
+  `tests/test_nse_filings.py` fails 15 months after a filing's period end,
+  so a missed update shows up in CI. The weekly NSE snapshot fetches each
+  group's standalone filing (`src/nse_filings.py`) and checks it is the
+  right company, the standalone report and the curated year. A failed fetch
+  is recorded on the company, never fails the job. The group's zone is then
+  the parent company's own classic Z: RE = other equity − premium, EBIT =
+  PBT + finance costs, and market value = the listed parent's market cap.
+  The consolidated gauges stay on the card "for reference". The model's
+  probability is unchanged.
+
+  | Group | Standalone filing | Parent alone (FY2026) |
+  |---|---|---|
+  | GRASIM | 159219 | Z 5.86, safe (consolidated Z 0.88) |
+  | M&M | 155573 | parsed; scored after the next refresh |
+  | TVSMOTOR | 157377 | parsed; scored after the next refresh |
+  | LT, ASHOKLEY, GODREJIND | not found yet | stay "not comparable" |
+
+  Caveats shown on the card: standalone figures leave out guarantees the
+  parent has given its subsidiaries, and the market-value term (market cap
+  ÷ standalone liabilities) dominates a holding parent's Z, because the
+  market cap includes the subsidiaries the balance sheet carries at cost.
+  GODREJIND moved Godrej Capital to its wholly owned Godrej Investment in
+  Jan 2026; it still consolidates the lender, so its entry stays.
 - **Still open.** (a) The model's own input: re-fetch India training rows
   with RE′ and retrain, a separate, deliberate step. (b) Standalone filings
-  for groups need a filing-ID source; the NSE listing API is blocked from
-  here. (c) REITs/InvITs (EMBASSY) need their own structure kind.
+  for LT, ASHOKLEY and GODREJIND. (c) REITs/InvITs (EMBASSY) need their own
+  structure kind.
 
 **Phase 3: a second opinion that ignores accounting structure (medium).**
 Signals that a holding structure cannot distort, shown next to the score:
