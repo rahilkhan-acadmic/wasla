@@ -18,7 +18,7 @@ env:
   SHARED_COGNITO_USER_POOL_ID: ap-south-1_yCMi6kWzo
   SHARED_COGNITO_CLIENT_ID: ot2evoe2kqstgpilqg1ehuc39
   SHARED_COGNITO_DOMAIN: basira-login-264824932458.auth.ap-south-1.amazoncognito.com
-  WASLA_AUTH_MODE: shared
+  WASLA_AUTH_MODE: legacy
   BASIRA_HOME_URL: ""   # set once the Basira home page is published
 
 permissions:
