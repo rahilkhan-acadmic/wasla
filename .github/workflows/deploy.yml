@@ -12,14 +12,14 @@ env:
   AWS_REGION: ap-south-1
   ECR_REPOSITORY: distress-model-api
   # The shared Basira login (Basira repo, platform-infra, deployed 2026-12-24).
-  # Public ids, not secrets. The API accepts these tokens as soon as this
-  # deploys; the dashboard keeps the legacy login until WASLA_AUTH_MODE is
-  # switched to "shared" (docs: doc/shared-login.md).
+  # Public ids, not secrets. WASLA_AUTH_MODE "shared": the dashboard signs in
+  # through the shared login; set it back to "legacy" to roll back
+  # (doc/shared-login.md).
   SHARED_COGNITO_USER_POOL_ID: ap-south-1_yCMi6kWzo
   SHARED_COGNITO_CLIENT_ID: ot2evoe2kqstgpilqg1ehuc39
   SHARED_COGNITO_DOMAIN: basira-login-264824932458.auth.ap-south-1.amazoncognito.com
-  WASLA_AUTH_MODE: legacy
-  BASIRA_HOME_URL: ""   # set once the Basira home page is published
+  WASLA_AUTH_MODE: shared
+  BASIRA_HOME_URL: https://d3e393kbddagku.cloudfront.net   # the Basira home page
 
 permissions:
   id-token: write   # required to request the OIDC token from GitHub
