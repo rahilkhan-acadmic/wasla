@@ -24,6 +24,10 @@ const ROUTE_ICONS: Record<RouteId, React.ComponentType<{ size?: number }>> = {
   model: ModelIcon,
 };
 
+// The Basira home page, once it is published (shared login, phase P1c).
+// Blank: no link.
+const BASIRA_HOME_URL = process.env.NEXT_PUBLIC_BASIRA_HOME_URL ?? "";
+
 const PANEL_PREF_KEY = "wasla-panel-open";
 // Below this width the panel overlays the page instead of pushing it.
 const OVERLAY_QUERY = "(max-width: 899px)";
@@ -156,6 +160,11 @@ export default function AppShell({
         <div className="topbar-center">{breadcrumb}</div>
 
         <div className="topbar-end">
+          {BASIRA_HOME_URL.startsWith("https://") && (
+            <a href={BASIRA_HOME_URL} className="topbar-link" title="Back to the Basira home page">
+              Basira
+            </a>
+          )}
           <button
             type="button"
             className="icon-button"

@@ -3,7 +3,7 @@
 // server to read env vars at request time) -- set it when running `next build`,
 // e.g. NEXT_PUBLIC_API_BASE_URL=https://xxxx.lambda-url.ap-south-1.on.aws npm run build
 
-import { getIdToken } from "./auth";
+import { getBearerToken } from "./auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
@@ -98,7 +98,7 @@ export interface HealthResponse {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const idToken = getIdToken();
+  const idToken = getBearerToken();
   const res = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
       "content-type": "application/json",
@@ -277,7 +277,7 @@ export function getRefreshStatus(universe: Universe): Promise<RefreshStatus> {
 /** Start a refresh. A run already in progress (409) is not an error here:
  * its status is returned, so the page simply shows it. */
 export async function startRefresh(universe: Universe): Promise<RefreshStatus> {
-  const idToken = getIdToken();
+  const idToken = getBearerToken();
   const res = await fetch(`${API_BASE_URL}/market/refresh?universe=${universe}`, {
     method: "POST",
     headers: {

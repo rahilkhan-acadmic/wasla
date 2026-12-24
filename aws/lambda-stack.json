@@ -19,6 +19,16 @@
     "CognitoClientId": {
       "Type": "String",
       "Description": "auth-stack.json's UserPoolClientId output -- required for the API to verify ID tokens' audience."
+    },
+    "SharedCognitoUserPoolId": {
+      "Type": "String",
+      "Default": "",
+      "Description": "The shared Basira login pool (Basira repo, platform-infra: Basira-Platform-Identity's UserPoolId output). Blank: only the legacy pool above is accepted."
+    },
+    "SharedCognitoClientId": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Wasla's app client in the shared pool (Basira-Platform-Identity's ClientId-wasla output). Blank: shared-pool tokens are refused."
     }
   },
 
@@ -108,7 +118,10 @@
             "MODEL_REGISTRY_TABLE": "distress-model-registry",
             "MODEL_BUCKET": { "Fn::Sub": "distress-model-${AWS::AccountId}" },
             "COGNITO_USER_POOL_ID": { "Ref": "CognitoUserPoolId" },
-            "COGNITO_CLIENT_ID": { "Ref": "CognitoClientId" }
+            "COGNITO_CLIENT_ID": { "Ref": "CognitoClientId" },
+            "SHARED_COGNITO_USER_POOL_ID": { "Ref": "SharedCognitoUserPoolId" },
+            "SHARED_COGNITO_CLIENT_ID": { "Ref": "SharedCognitoClientId" },
+            "SHARED_COGNITO_GROUP": "wasla-user"
           }
         }
       }
