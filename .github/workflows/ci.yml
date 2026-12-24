@@ -128,6 +128,10 @@ jobs:
         working-directory: dashboard
         run: npm ci
 
+      - name: Shared sign-in flow tests (no browser; node:test)
+        working-directory: dashboard
+        run: npm test
+
       - name: Build dashboard (static export; catches TS/JSX errors pre-deploy)
         working-directory: dashboard
         env:

@@ -40,7 +40,7 @@ python tests/test_company_structure.py
 python tests/test_altman_inputs.py
 python tests/test_nse_filings.py
 cfn-lint aws/*-stack.json aws/infrastructure.json
-cd dashboard && npm ci && npm run build && cd ..
+cd dashboard && npm ci && npm test && npm run build && cd ..
 ```
 
 These exist because every one of them was written after something broke

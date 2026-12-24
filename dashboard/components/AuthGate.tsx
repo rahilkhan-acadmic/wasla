@@ -4,11 +4,15 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { hasValidSession, signOut } from "../lib/auth";
 import {
   AUTH_MODE,
-  currentUser,
+  autoTried,
+  completeCallback,
   hasWaslaAccess,
   sharedSignOut,
+  signedOutHere,
   startSignIn,
+  storedUser,
 } from "../lib/sharedAuth";
+import { decide } from "../lib/signinFlow";
 import LoginForm from "./LoginForm";
 import Logo from "./Logo";
 
@@ -23,17 +27,50 @@ export function useSignOut(): () => void {
 type SharedState = "loading" | "signedOut" | "noAccess" | "signedIn" | "error";
 
 // Sign-in through the shared Basira login (NEXT_PUBLIC_AUTH_MODE=shared).
+// The steps are decided in lib/signinFlow.ts.
 function SharedGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<SharedState>("loading");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    currentUser()
-      .then((u) => setState(!u ? "signedOut" : hasWaslaAccess(u) ? "signedIn" : "noAccess"))
-      .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : String(e));
-        setState("error");
-      });
+    const fail = (e: unknown) => {
+      setError(e instanceof Error ? e.message : String(e));
+      setState("error");
+    };
+    storedUser()
+      .then((u) => {
+        const step = decide({
+          path: window.location.pathname,
+          search: window.location.search,
+          hasUser: u !== null,
+          hasAccess: u !== null && hasWaslaAccess(u),
+          signedOutHere: signedOutHere(),
+          autoTried: autoTried(),
+        });
+        switch (step.kind) {
+          case "complete-callback":
+            // Loads the page the user came for; this page stays blank meanwhile.
+            completeCallback().catch(fail);
+            return;
+          case "auto-sign-in":
+            startSignIn(true).catch(fail);
+            return;
+          case "render":
+            setState("signedIn");
+            return;
+          case "no-access":
+            setState("noAccess");
+            return;
+          case "show-sign-in":
+            if (step.error) {
+              setError(step.error);
+              setState("error");
+            } else {
+              setState("signedOut");
+            }
+        }
+      })
+      .catch(fail);
   }, []);
 
   if (state === "loading") return null;
@@ -63,7 +100,7 @@ function SharedGate({ children }: { children: React.ReactNode }) {
           <>
             {state === "error" && <p role="alert">Sign-in did not complete: {error}</p>}
             <p>Sign in with your Basira account.</p>
-            <button type="button" className="button-primary" onClick={() => void startSignIn()}>
+            <button type="button" className="button-primary" onClick={() => void startSignIn(false)}>
               Sign in
             </button>
           </>

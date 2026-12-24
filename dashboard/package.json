@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/test_signin_flow.mjs"
   },
   "dependencies": {
     "amazon-cognito-identity-js": "^6.3.12",
