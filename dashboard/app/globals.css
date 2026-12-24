@@ -198,7 +198,22 @@ button:disabled {
 
 .topbar-end {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.topbar-link {
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.topbar-link:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .brand {

@@ -19,6 +19,8 @@ os.environ["AWS_DEFAULT_REGION"] = "ap-south-1"
 os.environ["AWS_REGION"] = "ap-south-1"
 os.environ["COGNITO_USER_POOL_ID"] = "ap-south-1_testpool"
 os.environ["COGNITO_CLIENT_ID"] = "test-client-id"
+os.environ["SHARED_COGNITO_USER_POOL_ID"] = "ap-south-1_sharedpool"
+os.environ["SHARED_COGNITO_CLIENT_ID"] = "shared-wasla-client"
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -44,6 +46,34 @@ class _FakeJwkClient:
 
 def _patch_jwk_client():
     auth._cached_jwk_client = _FakeJwkClient()
+    auth._cached_shared_jwk_client = _FakeJwkClient()
+
+
+_SHARED_ISSUER = f"https://cognito-idp.{os.environ['AWS_REGION']}.amazonaws.com/{os.environ['SHARED_COGNITO_USER_POOL_ID']}"
+
+
+def _make_shared_token(**overrides):
+    """A shared-pool access token: no `aud`, the client in `client_id`."""
+    now = int(time.time())
+    claims = {
+        "sub": "shared-user",
+        "client_id": os.environ["SHARED_COGNITO_CLIENT_ID"],
+        "iss": _SHARED_ISSUER,
+        "token_use": "access",
+        "cognito:groups": ["wasla-user"],
+        "iat": now,
+        "exp": now + 3600,
+    }
+    claims.update(overrides)
+    return jwt.encode(claims, _PRIVATE_KEY, algorithm="RS256")
+
+
+def _expect_status(token, status):
+    try:
+        auth.require_auth(authorization=f"Bearer {token}")
+        assert False, "expected HTTPException"
+    except Exception as e:
+        assert getattr(e, "status_code", None) == status, e
 
 
 def _make_token(**overrides):
@@ -131,6 +161,59 @@ def test_wrong_audience_rejected():
     print("PASSED: wrong audience -> 401")
 
 
+def test_shared_access_token_with_group_succeeds():
+    _patch_jwk_client()
+    claims = auth.require_auth(authorization=f"Bearer {_make_shared_token()}")
+    assert claims["sub"] == "shared-user"
+    print("PASSED: shared-pool access token with wasla-user verified")
+
+
+def test_shared_token_without_group_forbidden():
+    _patch_jwk_client()
+    _expect_status(_make_shared_token(**{"cognito:groups": ["rasad-dev-admin"]}), 403)
+    _expect_status(_make_shared_token(**{"cognito:groups": []}), 403)
+    print("PASSED: shared token without wasla-user -> 403")
+
+
+def test_shared_id_token_rejected():
+    _patch_jwk_client()
+    _expect_status(_make_shared_token(token_use="id"), 401)
+    print("PASSED: shared-pool ID token -> 401")
+
+
+def test_shared_token_for_other_client_rejected():
+    _patch_jwk_client()
+    _expect_status(_make_shared_token(client_id="rasad-dev-client"), 401)
+    print("PASSED: shared token for another app's client -> 401")
+
+
+def test_shared_expired_token_rejected():
+    _patch_jwk_client()
+    now = int(time.time())
+    _expect_status(_make_shared_token(iat=now - 7200, exp=now - 3600), 401)
+    print("PASSED: expired shared token -> 401")
+
+
+def test_shared_wrong_signing_key_rejected():
+    _patch_jwk_client()
+    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    now = int(time.time())
+    bad = jwt.encode(
+        {"client_id": os.environ["SHARED_COGNITO_CLIENT_ID"], "iss": _SHARED_ISSUER,
+         "token_use": "access", "cognito:groups": ["wasla-user"], "iat": now, "exp": now + 3600},
+        other_key,
+        algorithm="RS256",
+    )
+    _expect_status(bad, 401)
+    print("PASSED: shared token with wrong signing key -> 401")
+
+
+def test_unknown_issuer_rejected():
+    _patch_jwk_client()
+    _expect_status(_make_token(iss="https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_other"), 401)
+    print("PASSED: token from an unknown pool -> 401")
+
+
 def test_health_stays_open():
     client = _client()
     r = client.get("/health")
@@ -150,7 +233,19 @@ def test_predict_demo_requires_auth():
         headers={"Authorization": f"Bearer {_make_token()}"},
     )
     assert r.status_code == 200, r.text
-    print("PASSED: /predict/demo requires a valid bearer token")
+
+    r = client.post(
+        "/predict/demo/SYN027",
+        headers={"Authorization": f"Bearer {_make_shared_token()}"},
+    )
+    assert r.status_code == 200, r.text
+
+    r = client.post(
+        "/predict/demo/SYN027",
+        headers={"Authorization": f"Bearer {_make_shared_token(**{'cognito:groups': []})}"},
+    )
+    assert r.status_code == 403, r.text
+    print("PASSED: /predict/demo requires a valid bearer token (legacy or shared with wasla-user)")
 
 
 if __name__ == "__main__":
@@ -159,6 +254,13 @@ if __name__ == "__main__":
     test_wrong_signing_key_rejected()
     test_expired_token_rejected()
     test_wrong_audience_rejected()
+    test_shared_access_token_with_group_succeeds()
+    test_shared_token_without_group_forbidden()
+    test_shared_id_token_rejected()
+    test_shared_token_for_other_client_rejected()
+    test_shared_expired_token_rejected()
+    test_shared_wrong_signing_key_rejected()
+    test_unknown_issuer_rejected()
     test_health_stays_open()
     test_predict_demo_requires_auth()
     print("\nAll auth tests passed.")

@@ -185,6 +185,10 @@ manually via the dashboard's login flow.
 
 ## MFA-gated access (dashboard + API)
 
+**Moving to the shared Basira login (2026-12-24):** the API also accepts the
+shared pool's access tokens with the `wasla-user` group; the dashboard switches
+with `WASLA_AUTH_MODE` in `deploy.yml`. Steps and rollback: `doc/shared-login.md`.
+
 `/predict`, `/predict/demo/{ticker}`, and `/model/info` on
 `distress-model-api` all require a valid Cognito ID token
 (`Authorization: Bearer ...`); `/health` stays open. The dashboard's

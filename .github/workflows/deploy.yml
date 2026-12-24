@@ -11,6 +11,15 @@ on:
 env:
   AWS_REGION: ap-south-1
   ECR_REPOSITORY: distress-model-api
+  # The shared Basira login (Basira repo, platform-infra, deployed 2026-12-24).
+  # Public ids, not secrets. The API accepts these tokens as soon as this
+  # deploys; the dashboard keeps the legacy login until WASLA_AUTH_MODE is
+  # switched to "shared" (docs: doc/shared-login.md).
+  SHARED_COGNITO_USER_POOL_ID: ap-south-1_yCMi6kWzo
+  SHARED_COGNITO_CLIENT_ID: ot2evoe2kqstgpilqg1ehuc39
+  SHARED_COGNITO_DOMAIN: basira-login-264824932458.auth.ap-south-1.amazoncognito.com
+  WASLA_AUTH_MODE: legacy
+  BASIRA_HOME_URL: ""   # set once the Basira home page is published
 
 permissions:
   id-token: write   # required to request the OIDC token from GitHub
@@ -89,7 +98,9 @@ jobs:
             --capabilities CAPABILITY_NAMED_IAM \
             --parameter-overrides ImageUri=${{ steps.image.outputs.uri }} \
               CognitoUserPoolId=${{ steps.auth.outputs.user_pool_id }} \
-              CognitoClientId=${{ steps.auth.outputs.client_id }}
+              CognitoClientId=${{ steps.auth.outputs.client_id }} \
+              SharedCognitoUserPoolId=${{ env.SHARED_COGNITO_USER_POOL_ID }} \
+              SharedCognitoClientId=${{ env.SHARED_COGNITO_CLIENT_ID }}
 
       - name: Deploy automated retrain pipeline stack
         run: |
@@ -146,7 +157,9 @@ jobs:
             --capabilities CAPABILITY_NAMED_IAM \
             --parameter-overrides ImageUri=${{ steps.image.outputs.uri }} DashboardOrigin=${{ steps.dashboard.outputs.domain }} \
               CognitoUserPoolId=${{ steps.auth.outputs.user_pool_id }} \
-              CognitoClientId=${{ steps.auth.outputs.client_id }}
+              CognitoClientId=${{ steps.auth.outputs.client_id }} \
+              SharedCognitoUserPoolId=${{ env.SHARED_COGNITO_USER_POOL_ID }} \
+              SharedCognitoClientId=${{ env.SHARED_COGNITO_CLIENT_ID }}
 
       - name: Get inference Lambda Function URL
         id: function_url
@@ -168,12 +181,23 @@ jobs:
           NEXT_PUBLIC_API_BASE_URL: ${{ steps.function_url.outputs.url }}
           NEXT_PUBLIC_COGNITO_USER_POOL_ID: ${{ steps.auth.outputs.user_pool_id }}
           NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ steps.auth.outputs.client_id }}
+          NEXT_PUBLIC_AUTH_MODE: ${{ env.WASLA_AUTH_MODE }}
+          NEXT_PUBLIC_SHARED_COGNITO_AUTHORITY: https://cognito-idp.${{ env.AWS_REGION }}.amazonaws.com/${{ env.SHARED_COGNITO_USER_POOL_ID }}
+          NEXT_PUBLIC_SHARED_COGNITO_CLIENT_ID: ${{ env.SHARED_COGNITO_CLIENT_ID }}
+          NEXT_PUBLIC_SHARED_COGNITO_DOMAIN: ${{ env.SHARED_COGNITO_DOMAIN }}
+          NEXT_PUBLIC_BASIRA_HOME_URL: ${{ env.BASIRA_HOME_URL }}
         run: |
           npm ci
           npm run build
 
       - name: Sync dashboard build to S3
-        run: aws s3 sync dashboard/out/ s3://${{ steps.dashboard.outputs.bucket }}/ --delete
+        run: |
+          aws s3 sync dashboard/out/ s3://${{ steps.dashboard.outputs.bucket }}/ --delete
+          # The shared login returns to /auth/callback. The static export writes
+          # auth/callback.html, and the distribution has no rewrite, so also
+          # serve it at the extension-less key the browser asks for.
+          aws s3 cp dashboard/out/auth/callback.html s3://${{ steps.dashboard.outputs.bucket }}/auth/callback \
+            --content-type text/html
 
       - name: Invalidate CloudFront cache
         run: |

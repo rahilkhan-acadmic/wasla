@@ -2,6 +2,7 @@
 // challenge-response flow. NEXT_PUBLIC_COGNITO_USER_POOL_ID/CLIENT_ID are
 // baked in at build time, same convention as lib/api.ts's API_BASE_URL.
 
+import { AUTH_MODE, sharedAccessToken } from "./sharedAuth";
 import {
   CognitoUser,
   CognitoUserPool,
@@ -130,6 +131,12 @@ export function getIdToken(): string | null {
   const { idToken, expiresAt } = JSON.parse(raw);
   if (Date.now() >= expiresAt) return null;
   return idToken;
+}
+
+/** The bearer token for the API: the shared login's access token, or the
+ * legacy pool's ID token (NEXT_PUBLIC_AUTH_MODE). */
+export function getBearerToken(): string | null {
+  return AUTH_MODE === "shared" ? sharedAccessToken() : getIdToken();
 }
 
 export function hasValidSession(): boolean {
